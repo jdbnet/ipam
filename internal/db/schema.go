@@ -616,12 +616,15 @@ func addColumn(ctx context.Context, database *sql.DB, table, column, stmt string
 }
 
 func columnExists(ctx context.Context, database *sql.DB, table, column string) (bool, error) {
-	rows, err := database.QueryContext(ctx, `SHOW COLUMNS FROM `+quoteIdent(table)+` LIKE ?`, column)
+	var count int
+	err := database.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM information_schema.COLUMNS
+		WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+		table, column).Scan(&count)
 	if err != nil {
 		return false, err
 	}
-	defer rows.Close()
-	return rows.Next(), rows.Err()
+	return count > 0, nil
 }
 
 func nullString(v sql.NullString) any {
