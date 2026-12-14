@@ -88,7 +88,7 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "session",
-        "description": "Flask session cookie after login (browser only)"
+        "description": "Session cookie after login (browser only)"
       }
     },
     "schemas": {

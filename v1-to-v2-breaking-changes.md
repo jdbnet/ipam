@@ -110,7 +110,7 @@ Docker images no longer need a `/backups` volume mount for in-app backup (remove
 
 | v1 | v2 |
 |----|----|
-| `app.py` + `routes.py` + `cache.py` + `totp_utils.py` | Single `app.py` + `db.py` |
+| `app.py` + `routes.py` + `cache.py` + `totp_utils.py` | `cmd/ipam` and `internal/` |
 | `templates/`, legacy `static/js` | **Deleted** — replaced by `frontend/` → `static/dist/` |
 | Server-rendered Tailwind | Vue 3 + Vite + Tailwind (auto light/dark, cyan accents) |
 

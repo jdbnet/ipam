@@ -65,7 +65,7 @@ List endpoints return `{ "items": [...] }`. Exceptions:
 
 Export (`GET /audit/export`) accepts the same filter params.
 
-See route handlers in `app.py` for required permissions and request bodies.
+See route handlers in `internal/server` for required permissions and request bodies.
 
 ## Example
 

@@ -6,9 +6,16 @@
 - `MYSQL_USER`: Database user (default: user)
 - `MYSQL_PASSWORD`: Database password (default: password)
 - `MYSQL_DATABASE`: Database name (default: ipam)
-- `SECRET_KEY`: Flask secret key for sessions (**REQUIRED in production!**)
+- `SECRET_KEY`: Session signing key (**REQUIRED in production!**)
+- `PORT`: HTTP port (default: 5000)
 - `NAME`: Organisation name displayed in header (default: none, shown as IPAM)
 - `LOGO_PNG`: URL or path to organisation logo (default: JDB-NET logo)
+- `SSO_ENABLED`: Set to `true` to enable OpenID Connect login
+- `SSO_ISSUER_URL`: OIDC issuer URL
+- `SSO_CLIENT_ID`: OIDC client id
+- `SSO_CLIENT_SECRET`: OIDC client secret
+
+When SSO is enabled, the redirect URI is `{public base}/sso/callback`. Behind a reverse proxy, send `X-Forwarded-Proto` and `X-Forwarded-Host` (the first value, if comma-separated) so that URI matches the public site.
 
 ### Database Setup
 

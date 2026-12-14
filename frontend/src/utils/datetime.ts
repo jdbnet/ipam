@@ -4,7 +4,7 @@ export function parseApiTimestamp(ts?: string | null): Date | null {
   const trimmed = ts.trim();
   if (!trimmed) return null;
 
-  // RFC/GMT strings from Flask/MySQL — parse as-is
+  // RFC/GMT strings and naive UTC timestamps are parsed as-is
   if (/GMT|Z|[+-]\d{2}:\d{2}$/.test(trimmed)) {
     const d = new Date(trimmed);
     if (!Number.isNaN(d.getTime())) return d;

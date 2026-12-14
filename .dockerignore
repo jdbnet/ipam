@@ -15,12 +15,8 @@ Dockerfile
 .gitattributes
 .gitea
 
-# Python cache
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
+# Local binary
+/ipam
 
 # Virtual environments
 venv/
