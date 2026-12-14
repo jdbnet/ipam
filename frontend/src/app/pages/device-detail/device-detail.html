@@ -1,0 +1,161 @@
+@if (loading()) {
+  <p class="text-muted-foreground text-sm">Loading</p>
+} @else if (error() && !device()) {
+  <p class="text-destructive text-sm">{{ error() }}</p>
+} @else if (device(); as device) {
+  <div class="grid gap-6">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <a routerLink="/devices" class="text-muted-foreground text-sm underline-offset-4 hover:underline">Devices</a>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ device.name }}</h1>
+      </div>
+      @if (session.can('delete_device')) {
+        <button hlmBtn variant="destructive" type="button" (click)="deleteOpen.set(true)">Delete</button>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="text-destructive text-sm">{{ error() }}</p>
+    }
+
+    <form hlmCard class="grid gap-4 p-6" (submit)="save($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="edit-name">Name</label>
+        <input hlmInput id="edit-name" name="name" required [disabled]="!session.can('edit_device')" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="edit-desc">Description</label>
+        <textarea hlmTextarea id="edit-desc" name="description" rows="3" [disabled]="!session.can('edit_device')" [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
+      </div>
+      @if (session.can('edit_device')) {
+        <button hlmBtn type="submit">Save</button>
+      }
+    </form>
+
+    <section class="grid gap-3">
+      <h2 class="text-lg font-semibold">Tags</h2>
+      <div class="flex flex-wrap gap-2">
+        @for (tag of device.tags ?? []; track tag.id) {
+          <span hlmBadge variant="secondary">
+            {{ tag.name }}
+            @if (session.can('remove_device_tag')) {
+              <button type="button" class="ms-1" [attr.aria-label]="'Remove ' + tag.name" (click)="removeTag(tag.id)">×</button>
+            }
+          </span>
+        }
+      </div>
+      @if (session.can('assign_device_tag')) {
+        <div hlmField class="max-w-xs">
+          <label hlmFieldLabel for="add-tag">Add tag</label>
+          <select hlmInput id="add-tag" (change)="assignTag($any($event.target).value); $any($event.target).value = ''">
+            <option value="">Choose</option>
+            @for (tag of tags(); track tag.id) {
+              <option [value]="tag.id">{{ tag.name }}</option>
+            }
+          </select>
+        </div>
+      }
+    </section>
+
+    <section class="grid gap-3">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="device-ips" class="text-lg font-semibold">Addresses</h2>
+        @if (session.can('add_device_ip')) {
+          <button hlmBtn variant="outline" type="button" (click)="assignOpen.set(true)">Assign</button>
+        }
+      </div>
+      <div hlmTableContainer class="table-region" role="region" tabindex="0" aria-labelledby="device-ips">
+        <table hlmTable>
+          <caption hlmCaption class="sr-only">Addresses on {{ device.name }}</caption>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh scope="col">Address</th>
+              <th hlmTh scope="col">Subnet</th>
+              <th hlmTh scope="col">Site</th>
+              <th hlmTh scope="col"></th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (ip of device.ip_addresses ?? []; track ip.id) {
+              <tr hlmTr>
+                <th hlmTh scope="row" class="font-mono" data-label="Address">{{ ip.ip }}</th>
+                <td hlmTd data-label="Subnet">
+                  @if (ip.subnet_id) {
+                    <a [routerLink]="['/subnets', ip.subnet_id]">{{ ip.subnet_name }}</a>
+                  }
+                </td>
+                <td hlmTd data-label="Site">{{ ip.site }}</td>
+                <td hlmTd data-label="Remove">
+                  @if (session.can('remove_device_ip') || session.can('edit_device')) {
+                    <button hlmBtn variant="ghost" size="sm" type="button" (click)="removeAddress(ip.id)">Remove</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid gap-2">
+      <h2 class="text-lg font-semibold">Address history</h2>
+      @if (!history().length) {
+        <p class="text-muted-foreground text-sm">No history.</p>
+      } @else {
+        <ul class="grid gap-1 text-sm">
+          @for (item of history(); track $index) {
+            <li>{{ formatTime(item.timestamp) }} {{ item.action }} {{ item.ip }}</li>
+          }
+        </ul>
+      }
+    </section>
+
+    <app-field-values
+      entityType="device"
+      [entityId]="device.id"
+      [values]="device.custom_fields ?? {}"
+      [canEdit]="session.can('edit_device')"
+    />
+  </div>
+
+  <hlm-dialog [state]="assignOpen() ? 'open' : 'closed'" (stateChanged)="assignOpen.set($event === 'open')">
+    <hlm-dialog-content *hlmDialogPortal>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>Assign address</h2>
+        <p hlmDialogDescription>Choose a free address from a subnet.</p>
+      </hlm-dialog-header>
+      <form class="grid gap-4" (submit)="assignAddress($event)">
+        <div hlmField>
+          <label hlmFieldLabel for="assign-subnet">Subnet</label>
+          <select hlmInput id="assign-subnet" (change)="onSubnetChange($any($event.target).value)">
+            <option value="">Choose</option>
+            @for (subnet of subnets(); track subnet.id) {
+              <option [value]="subnet.id">{{ subnet.name }}</option>
+            }
+          </select>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="assign-ip">Address</label>
+          <select hlmInput id="assign-ip" [value]="ipId()" (change)="ipId.set($any($event.target).value)">
+            <option value="">Choose</option>
+            @for (ip of available(); track ip.id) {
+              <option [value]="ip.id">{{ ip.ip }}</option>
+            }
+          </select>
+        </div>
+        <hlm-dialog-footer>
+          <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+          <button hlmBtn type="submit">Assign</button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <app-confirm
+    [open]="deleteOpen()"
+    (openChange)="deleteOpen.set($event)"
+    title="Delete device"
+    [description]="'Delete ' + device.name + '.'"
+    (confirmed)="confirmDelete()"
+  />
+}

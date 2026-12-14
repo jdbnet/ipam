@@ -1,0 +1,76 @@
+@if (loading()) {
+  <p class="text-muted-foreground text-sm">Loading</p>
+} @else if (error() && !rack()) {
+  <p class="text-destructive text-sm">{{ error() }}</p>
+} @else if (rack(); as rack) {
+  <div class="grid gap-6">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <a routerLink="/racks" class="text-muted-foreground text-sm underline-offset-4 hover:underline">Racks</a>
+        <h1 class="text-2xl font-semibold tracking-tight">{{ rack.name }}</h1>
+        <p class="text-muted-foreground text-sm">{{ rack.site }} · {{ rack.height_u }}U</p>
+      </div>
+      @if (session.can('export_rack_csv')) {
+        <a hlmBtn variant="outline" [href]="exportUrl()">Export CSV</a>
+      }
+    </div>
+    @if (error()) {
+      <p class="text-destructive text-sm">{{ error() }}</p>
+    }
+
+    <div hlmTabs [tab]="side()" (tabActivated)="side.set($event)">
+      <div hlmTabsList>
+        <button hlmTabsTrigger="front" type="button">Front</button>
+        <button hlmTabsTrigger="back" type="button">Back</button>
+      </div>
+    </div>
+
+    <div class="grid gap-1">
+      @for (row of units(); track row.u) {
+        <div class="grid grid-cols-[4rem_1fr] gap-2">
+          <div class="text-muted-foreground py-2 text-end font-mono text-xs">{{ row.u }}U</div>
+          <div class="bg-card flex min-h-10 items-center justify-between rounded-md border px-3 text-sm">
+            @if (side() === 'front' ? row.front : row.back; as mounted) {
+              <span>{{ label(mounted) }}</span>
+              @if (session.can('remove_device_from_rack')) {
+                <button hlmBtn variant="ghost" size="sm" type="button" (click)="remove(mounted.id)">Remove</button>
+              }
+            } @else {
+              <span class="text-muted-foreground">Empty</span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (session.can('add_device_to_rack')) {
+      <div class="grid gap-4 md:grid-cols-2">
+        <form hlmCard class="grid gap-3 p-4" (submit)="addDevice($event)">
+          <h2 class="font-semibold">Add networked device</h2>
+          <div hlmField>
+            <label hlmFieldLabel for="rack-device">Device</label>
+            <select hlmInput id="rack-device" [value]="deviceId()" (change)="deviceId.set($any($event.target).value)">
+              <option value="">Choose</option>
+              @for (device of rack.site_devices ?? []; track device.id) {
+                <option [value]="device.id">{{ device.name }}</option>
+              }
+            </select>
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="rack-u">Position (U)</label>
+            <input hlmInput id="rack-u" type="number" min="1" [max]="rack.height_u" [value]="position()" (input)="position.set($any($event.target).value)" />
+          </div>
+          <button hlmBtn type="submit">Add to {{ side() }}</button>
+        </form>
+        <form hlmCard class="grid gap-3 p-4" (submit)="addNonnet($event)">
+          <h2 class="font-semibold">Add non-networked device</h2>
+          <div hlmField>
+            <label hlmFieldLabel for="nonnet-name">Name</label>
+            <input hlmInput id="nonnet-name" [value]="nonnetName()" (input)="nonnetName.set($any($event.target).value)" />
+          </div>
+          <button hlmBtn type="submit">Add to {{ side() }}</button>
+        </form>
+      </div>
+    }
+  </div>
+}

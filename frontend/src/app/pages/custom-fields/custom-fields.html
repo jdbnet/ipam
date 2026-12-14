@@ -1,0 +1,101 @@
+<div class="grid gap-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight">Custom fields</h1>
+      <p class="text-muted-foreground text-sm">Extra attributes for devices and subnets.</p>
+    </div>
+    @if (session.can('manage_custom_fields')) {
+      <button hlmBtn type="button" (click)="openCreate()">Add field</button>
+    }
+  </div>
+  <div hlmTabs [tab]="tab()" (tabActivated)="changeTab($event)">
+    <div hlmTabsList>
+      <button hlmTabsTrigger="device" type="button">Devices</button>
+      <button hlmTabsTrigger="subnet" type="button">Subnets</button>
+    </div>
+  </div>
+  @if (error()) {
+    <p class="text-destructive text-sm">{{ error() }}</p>
+  }
+  <div hlmTableContainer class="table-region" role="region" tabindex="0" aria-labelledby="fields-title">
+    <table hlmTable>
+      <caption hlmCaption id="fields-title" class="sr-only">Custom fields</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh scope="col">Name</th>
+          <th hlmTh scope="col">Key</th>
+          <th hlmTh scope="col">Type</th>
+          <th hlmTh scope="col">Required</th>
+          <th hlmTh scope="col"></th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (field of fields(); track field.id; let index = $index) {
+          <tr hlmTr>
+            <th hlmTh scope="row" data-label="Name">{{ field.name }}</th>
+            <td hlmTd data-label="Key" class="font-mono">{{ field.field_key }}</td>
+            <td hlmTd data-label="Type">{{ field.field_type }}</td>
+            <td hlmTd data-label="Required">{{ field.required ? 'Yes' : 'No' }}</td>
+            <td hlmTd data-label="Actions" class="flex flex-wrap gap-2">
+              @if (session.can('manage_custom_fields')) {
+                <button hlmBtn variant="ghost" size="sm" type="button" (click)="move(index, -1)">Up</button>
+                <button hlmBtn variant="ghost" size="sm" type="button" (click)="move(index, 1)">Down</button>
+                <button hlmBtn variant="outline" size="sm" type="button" (click)="openEdit(field)">Edit</button>
+                <button hlmBtn variant="destructive" size="sm" type="button" (click)="pendingDelete.set(field)">Delete</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<hlm-dialog [state]="dialogOpen() ? 'open' : 'closed'" (stateChanged)="dialogOpen.set($event === 'open')">
+  <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ editingId() ? 'Edit field' : 'Add field' }}</h2>
+      <p hlmDialogDescription>The key is stored with each record and cannot change later.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="save($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="field-name">Name</label>
+        <input hlmInput id="field-name" name="name" required [value]="name()" (input)="name.set($any($event.target).value)" />
+      </div>
+      @if (!editingId()) {
+        <div hlmField>
+          <label hlmFieldLabel for="field-key">Key</label>
+          <input hlmInput id="field-key" name="field_key" required [value]="fieldKey()" (input)="fieldKey.set($any($event.target).value)" />
+        </div>
+      }
+      <div hlmField>
+        <label hlmFieldLabel for="field-type">Type</label>
+        <select hlmInput id="field-type" [value]="fieldType()" (change)="fieldType.set($any($event.target).value)">
+          @for (type of fieldTypes; track type) {
+            <option [value]="type">{{ type }}</option>
+          }
+        </select>
+      </div>
+      <label class="flex items-center gap-2 text-sm" for="field-required">
+        <hlm-switch id="field-required" [checked]="required()" (checkedChange)="required.set($event)" />
+        Required
+      </label>
+      <div hlmField>
+        <label hlmFieldLabel for="field-help">Help text</label>
+        <input hlmInput id="field-help" [value]="helpText()" (input)="helpText.set($any($event.target).value)" />
+      </div>
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit">Save</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<app-confirm
+  [open]="pendingDelete() !== null"
+  (openChange)="!$event && pendingDelete.set(null)"
+  title="Delete field"
+  description="Existing values for this field will be removed."
+  (confirmed)="confirmDelete()"
+/>

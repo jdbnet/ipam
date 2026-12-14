@@ -18,7 +18,7 @@
 ---
 
 Manage subnets, IP assignments, DHCP pools, devices, and rack layout from 
-a single web interface. Built with Go and Vue 3, deployable with a single 
+a single web interface. Built with Go and Angular, deployable with a single 
 Docker Compose file.
 
 ![IPAM Dashboard](img/screenshot.png)

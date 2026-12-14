@@ -1,0 +1,70 @@
+<div class="grid gap-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight">Audit</h1>
+      <p class="text-muted-foreground text-sm">{{ total() }} events</p>
+    </div>
+    <a hlmBtn variant="outline" [href]="exportUrl()">Export CSV</a>
+  </div>
+
+  <search>
+    <form class="flex flex-wrap items-end gap-3" (submit)="apply($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="audit-user">User</label>
+        <input hlmInput id="audit-user" name="user" [value]="user()" (input)="user.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="audit-action">Action</label>
+        <select hlmInput id="audit-action" [value]="action()" (change)="action.set($any($event.target).value)">
+          <option value="">Any</option>
+          @for (item of actions(); track item) {
+            <option [value]="item">{{ item }}</option>
+          }
+        </select>
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="audit-from">From</label>
+        <input hlmInput id="audit-from" type="date" [value]="from()" (input)="from.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="audit-to">To</label>
+        <input hlmInput id="audit-to" type="date" [value]="to()" (input)="to.set($any($event.target).value)" />
+      </div>
+      <button hlmBtn type="submit">Filter</button>
+      <button hlmBtn variant="ghost" type="button" (click)="clear()">Clear</button>
+    </form>
+  </search>
+
+  @if (error()) {
+    <p class="text-destructive text-sm">{{ error() }}</p>
+  }
+
+  <div hlmTableContainer class="table-region" role="region" tabindex="0" aria-labelledby="audit-title">
+    <table hlmTable>
+      <caption hlmCaption id="audit-title" class="sr-only">Audit log</caption>
+      <thead hlmTHead>
+        <tr hlmTr>
+          <th hlmTh scope="col">When</th>
+          <th hlmTh scope="col">User</th>
+          <th hlmTh scope="col">Action</th>
+          <th hlmTh scope="col">Details</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (entry of items(); track entry.id) {
+          <tr hlmTr>
+            <th hlmTh scope="row" data-label="When">{{ formatTime(entry.timestamp) }}</th>
+            <td hlmTd data-label="User">{{ entry.user_name }}</td>
+            <td hlmTd data-label="Action">{{ entry.action }}</td>
+            <td hlmTd data-label="Details">{{ entry.details }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="flex items-center gap-2">
+    <button hlmBtn variant="outline" type="button" (click)="page(-1)" [disabled]="offset() === 0">Previous</button>
+    <button hlmBtn variant="outline" type="button" (click)="page(1)" [disabled]="offset() + pageSize >= total()">Next</button>
+  </div>
+</div>

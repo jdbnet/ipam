@@ -1,0 +1,147 @@
+<div hlmSidebarWrapper class="min-h-svh">
+  <hlm-sidebar>
+    <hlm-sidebar-header class="gap-2">
+      @if (session.org().logo) {
+        <img [src]="session.org().logo" alt="" class="size-8 rounded-md object-contain" />
+      }
+      <div class="min-w-0 flex-1 leading-tight">
+        <div class="truncate text-sm font-semibold">{{ session.productName() }}</div>
+        <div class="truncate text-xs text-muted-foreground">{{ session.version() }}</div>
+      </div>
+    </hlm-sidebar-header>
+    <hlm-sidebar-content>
+      <hlm-sidebar-group>
+        <div hlmSidebarGroupLabel>Workspace</div>
+        <div hlmSidebarGroupContent>
+          <ul hlmSidebarMenu>
+            @for (item of nav(); track item.to) {
+              <li hlmSidebarMenuItem>
+                <a
+                  hlmSidebarMenuButton
+                  [routerLink]="item.to"
+                  routerLinkActive
+                  ariaCurrentWhenActive="page"
+                  [routerLinkActiveOptions]="{ exact: item.exact }"
+                  #link="routerLinkActive"
+                  [isActive]="link.isActive"
+                  [tooltip]="item.label"
+                >
+                  <ng-icon [name]="item.icon" />
+                  <span>{{ item.label }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+      </hlm-sidebar-group>
+    </hlm-sidebar-content>
+    <hlm-sidebar-footer class="gap-2">
+      <div class="truncate text-xs text-muted-foreground">{{ session.user()?.name }}</div>
+      <div class="truncate text-xs text-muted-foreground">{{ session.user()?.email }}</div>
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="logout()">Sign out</button>
+    </hlm-sidebar-footer>
+    <button hlmSidebarRail type="button" aria-label="Toggle sidebar"></button>
+  </hlm-sidebar>
+
+  <main hlmSidebarInset>
+    <header class="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+      <button hlmSidebarTrigger type="button" aria-label="Open navigation"></button>
+      <span class="font-semibold md:hidden">{{ session.productName() }}</span>
+      <div class="ms-auto flex items-center gap-1">
+        <button hlmBtn variant="ghost" size="icon" type="button" (click)="theme.toggle()" [attr.aria-pressed]="theme.dark()">
+          <ng-icon [name]="theme.dark() ? 'lucideSun' : 'lucideMoon'" />
+          <span class="sr-only">{{ theme.dark() ? 'Use light theme' : 'Use dark theme' }}</span>
+        </button>
+        <button hlmBtn variant="outline" type="button" (click)="openSearch()" aria-keyshortcuts="/">
+          <ng-icon name="lucideSearch" />
+          Search
+          <kbd class="text-muted-foreground hidden text-xs sm:inline">/</kbd>
+        </button>
+      </div>
+    </header>
+    <div class="flex-1 overflow-auto p-4 md:p-6">
+      <router-outlet />
+    </div>
+  </main>
+</div>
+
+<hlm-command-dialog
+  [state]="searchOpen() ? 'open' : 'closed'"
+  (stateChange)="onSearchState($event)"
+  title="Search"
+  description="Search subnets, addresses, devices, racks, and tags"
+>
+  <div hlmCommand [filter]="showAll" (searchChange)="queueSearch($event)">
+    <hlm-command-input placeholder="Search subnets, IPs, devices" />
+    <hlm-command-list>
+      @if (searchLoading()) {
+        <p class="text-muted-foreground px-2 py-3 text-sm">Searching</p>
+      } @else if (searchError()) {
+        <p class="text-destructive px-2 py-3 text-sm">{{ searchError() }}</p>
+      } @else if (searchQuery().trim() && !hasResults()) {
+        <p hlmCommandEmpty>No results</p>
+      }
+      @if (results().devices.length) {
+        <hlm-command-group>
+          <div hlmCommandGroupLabel>Devices</div>
+          @for (item of results().devices; track item.id) {
+            <button hlmCommandItem [value]="item.name ?? ''" type="button" (selected)="go(['/devices', item.id])">
+              {{ item.name }}
+            </button>
+          }
+        </hlm-command-group>
+      }
+      @if (results().subnets.length) {
+        <hlm-command-group>
+          <div hlmCommandGroupLabel>Subnets</div>
+          @for (item of results().subnets; track item.id) {
+            <button hlmCommandItem [value]="(item.name ?? '') + ' ' + (item.cidr ?? '')" type="button" (selected)="go(['/subnets', item.id])">
+              {{ item.name }} <span class="text-muted-foreground font-mono">{{ item.cidr }}</span>
+            </button>
+          }
+        </hlm-command-group>
+      }
+      @if (results().ips.length) {
+        <hlm-command-group>
+          <div hlmCommandGroupLabel>Addresses</div>
+          @for (item of results().ips; track item.id) {
+            <button hlmCommandItem [value]="item.ip ?? ''" type="button" (selected)="go(['/subnets', item.subnet_id])">
+              <span class="font-mono">{{ item.ip }}</span>
+              @if (item.hostname) {
+                <span class="text-muted-foreground">{{ item.hostname }}</span>
+              }
+            </button>
+          }
+        </hlm-command-group>
+      }
+      @if (results().racks.length) {
+        <hlm-command-group>
+          <div hlmCommandGroupLabel>Racks</div>
+          @for (item of results().racks; track item.id) {
+            <button hlmCommandItem [value]="item.name ?? ''" type="button" (selected)="go(['/racks', item.id])">
+              {{ item.name }} <span class="text-muted-foreground">{{ item.site }}</span>
+            </button>
+          }
+        </hlm-command-group>
+      }
+      @if (results().tags.length) {
+        <hlm-command-group>
+          <div hlmCommandGroupLabel>Tags</div>
+          @for (item of results().tags; track item.id) {
+            <button hlmCommandItem [value]="item.name ?? ''" type="button" (selected)="go(['/tags'])">
+              {{ item.name }}
+            </button>
+          }
+        </hlm-command-group>
+      }
+      @if (results().sites.length) {
+        <hlm-command-group>
+          <div hlmCommandGroupLabel>Sites</div>
+          @for (site of results().sites; track site) {
+            <button hlmCommandItem [value]="site" type="button" (selected)="go(['/subnets'])">{{ site }}</button>
+          }
+        </hlm-command-group>
+      }
+    </hlm-command-list>
+  </div>
+</hlm-command-dialog>

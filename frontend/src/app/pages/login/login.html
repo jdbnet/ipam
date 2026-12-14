@@ -1,0 +1,51 @@
+<div class="flex min-h-svh items-center justify-center p-6">
+  <section hlmCard class="w-full max-w-md">
+    <div hlmCardHeader>
+      <h1 hlmCardTitle class="text-2xl">Sign in</h1>
+      <p hlmCardDescription>Access your IP address management workspace.</p>
+    </div>
+    <form hlmCardContent class="grid gap-4" [formRoot]="loginForm" (submit)="onSubmit($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="email">Email</label>
+        <input
+          hlmInput
+          id="email"
+          type="email"
+          autocomplete="username"
+          [formField]="loginForm.email"
+        />
+        @if (loginForm.email().touched()) {
+          @for (item of loginForm.email().errors(); track item.kind) {
+            <p hlmFieldError>{{ item.message }}</p>
+          }
+        }
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="password">Password</label>
+        <input
+          hlmInput
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          [formField]="loginForm.password"
+        />
+        @if (loginForm.password().touched()) {
+          @for (item of loginForm.password().errors(); track item.kind) {
+            <p hlmFieldError>{{ item.message }}</p>
+          }
+        }
+      </div>
+      @if (error()) {
+        <p hlmFieldError>{{ error() }}</p>
+      }
+      <button hlmBtn type="submit" [disabled]="busy() || ssoLoading()">
+        {{ busy() ? 'Signing in' : 'Sign in' }}
+      </button>
+      @if (ssoEnabled()) {
+        <button hlmBtn variant="outline" type="button" [disabled]="ssoLoading() || busy()" (click)="startSso()">
+          {{ ssoLoading() ? 'Redirecting' : 'Sign in with single sign-on' }}
+        </button>
+      }
+    </form>
+  </section>
+</div>

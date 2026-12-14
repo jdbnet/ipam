@@ -1,6 +1,6 @@
 # IPAM API v2
 
-All endpoints are JSON under `/api/v2`. The Vue SPA uses **session cookies** (`credentials: include`); automation uses **API keys** (`X-API-Key`, `Authorization: Bearer`, or `?api_key=`).
+All endpoints are JSON under `/api/v2`. The Angular app uses **session cookies** (`credentials: include`); automation uses **API keys** (`X-API-Key`, `Authorization: Bearer`, or `?api_key=`).
 
 ## Authentication
 

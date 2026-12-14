@@ -44,9 +44,9 @@ This document lists breaking changes when upgrading from IPAM v1.x to v2.0.
 
 ## API changes
 
-### v2 is API-only + Vue SPA
+### v2 is API-only + SPA
 
-v2 removes **all Jinja/HTML routes**. The UI is a Vue 3 SPA served from `static/dist/`. All functionality goes through `/api/v2/*`.
+v2 removes **all Jinja/HTML routes**. The UI is an Angular SPA served from `static/dist/`. All functionality goes through `/api/v2/*`.
 
 | v1 | v2 |
 |----|-----|
@@ -112,7 +112,7 @@ Docker images no longer need a `/backups` volume mount for in-app backup (remove
 |----|----|
 | `app.py` + `routes.py` + `cache.py` + `totp_utils.py` | `cmd/ipam` and `internal/` |
 | `templates/`, legacy `static/js` | **Deleted** — replaced by `frontend/` → `static/dist/` |
-| Server-rendered Tailwind | Vue 3 + Vite + Tailwind (auto light/dark, cyan accents) |
+| Server-rendered Tailwind | Angular + Tailwind (light and dark, organisation accent) |
 
 ---
 
