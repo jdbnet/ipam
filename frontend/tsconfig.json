@@ -41,7 +41,8 @@
       "@spartan-ng/helm/avatar": ["./src/app/ui/avatar/src/index.ts"],
       "@spartan-ng/helm/sidebar": ["./src/app/ui/sidebar/src/index.ts"],
       "@spartan-ng/helm/command": ["./src/app/ui/command/src/index.ts"],
-      "@spartan-ng/helm/input-group": ["./src/app/ui/input-group/src/index.ts"]
+      "@spartan-ng/helm/input-group": ["./src/app/ui/input-group/src/index.ts"],
+      "@spartan-ng/helm/chart": ["./src/app/ui/chart/src/index.ts"]
     }
   },
   "angularCompilerOptions": {

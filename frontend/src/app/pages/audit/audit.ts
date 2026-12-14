@@ -1,20 +1,23 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmTableImports } from '@spartan-ng/helm/table';
+import { createColumnHelper } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import { formatLocalTime } from '../../core/datetime';
 import type { AuditEntry } from '../../core/models';
+import { DataTable } from '../../shared/data-table/data-table';
+import { type DataTableFeatures } from '../../shared/data-table/features';
+
+const auditColumns = createColumnHelper<DataTableFeatures, AuditEntry>();
 
 @Component({
   selector: 'app-audit',
-  imports: [HlmButtonImports, HlmFieldImports, HlmInputImports, HlmTableImports],
+  imports: [HlmButtonImports, HlmFieldImports, HlmInputImports, DataTable],
   templateUrl: './audit.html',
 })
 export class Audit {
   private readonly api = inject(Api);
-  readonly formatTime = formatLocalTime;
   readonly pageSize = 50;
 
   readonly items = signal<AuditEntry[]>([]);
@@ -26,6 +29,19 @@ export class Audit {
   readonly from = signal('');
   readonly to = signal('');
   readonly error = signal('');
+
+  readonly columns = computed(() =>
+    auditColumns.columns([
+      auditColumns.accessor('timestamp', {
+        header: 'When',
+        sortFn: 'alphanumeric',
+        cell: ({ row }) => formatLocalTime(row.original.timestamp),
+      }),
+      auditColumns.accessor('user_name', { header: 'User', sortFn: 'alphanumeric' }),
+      auditColumns.accessor('action', { header: 'Action', sortFn: 'alphanumeric' }),
+      auditColumns.accessor('details', { header: 'Details', sortFn: 'text' }),
+    ]),
+  );
 
   constructor() {
     void this.boot();

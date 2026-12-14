@@ -1,7 +1,7 @@
 <div class="grid gap-6">
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Racks</h1>
+      <h1 class="text-base font-medium tracking-tight">Racks</h1>
       <p class="text-muted-foreground text-sm">Physical cabinets and how full they are.</p>
     </div>
     @if (session.can('add_rack')) {
@@ -16,7 +16,7 @@
   } @else {
     <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       @for (rack of racks(); track rack.id) {
-        <article hlmCard>
+        <article hlmCard size="sm">
           <div hlmCardHeader>
             <a hlmCardTitle [routerLink]="['/racks', rack.id]" class="hover:underline">{{ rack.name }}</a>
             <p hlmCardDescription>{{ rack.site }} · {{ rack.height_u }}U</p>

@@ -1,65 +1,92 @@
-<div hlmSidebarWrapper class="min-h-svh">
+<div hlmSidebarWrapper class="bg-background min-h-svh">
   <hlm-sidebar>
     <hlm-sidebar-header class="gap-2">
-      @if (session.org().logo) {
-        <img [src]="session.org().logo" alt="" class="size-8 rounded-md object-contain" />
-      }
-      <div class="min-w-0 flex-1 leading-tight">
-        <div class="truncate text-sm font-semibold">{{ session.productName() }}</div>
-        <div class="truncate text-xs text-muted-foreground">{{ session.version() }}</div>
+      <div class="border-input/50 bg-muted/40 flex w-full items-center gap-2 rounded-lg border px-2 py-1.5">
+        <span class="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[var(--brand)] text-white">
+          @if (session.org().logo) {
+            <img [src]="session.org().logo" alt="" class="size-full object-cover" />
+          } @else {
+            <ng-icon name="lucideNetwork" class="size-3.5" />
+          }
+        </span>
+        <span class="min-w-0 flex-1 leading-tight">
+          <span class="block truncate text-[13px] font-medium">{{ session.productName() }}</span>
+          <span class="text-muted-foreground block truncate text-xs">{{ session.version() || 'Workspace' }}</span>
+        </span>
       </div>
     </hlm-sidebar-header>
     <hlm-sidebar-content>
-      <hlm-sidebar-group>
-        <div hlmSidebarGroupLabel>Workspace</div>
-        <div hlmSidebarGroupContent>
-          <ul hlmSidebarMenu>
-            @for (item of nav(); track item.to) {
-              <li hlmSidebarMenuItem>
-                <a
-                  hlmSidebarMenuButton
-                  [routerLink]="item.to"
-                  routerLinkActive
-                  ariaCurrentWhenActive="page"
-                  [routerLinkActiveOptions]="{ exact: item.exact }"
-                  #link="routerLinkActive"
-                  [isActive]="link.isActive"
-                  [tooltip]="item.label"
-                >
-                  <ng-icon [name]="item.icon" />
-                  <span>{{ item.label }}</span>
-                </a>
-              </li>
-            }
-          </ul>
-        </div>
-      </hlm-sidebar-group>
+      <div class="px-2 pb-1">
+        <button
+          type="button"
+          class="border-input/60 bg-muted/40 hover:bg-muted/70 flex h-8 w-full items-center gap-2 rounded-lg border px-2 text-[13px] text-muted-foreground"
+          (click)="openSearch()"
+          aria-keyshortcuts="/"
+        >
+          <ng-icon name="lucideSearch" class="size-4" />
+          <span class="flex-1 text-left">Search</span>
+          <kbd class="bg-muted text-muted-foreground rounded-md px-1.5 py-0.5 text-xs">/</kbd>
+        </button>
+      </div>
+      @for (group of groups(); track group.label) {
+        <hlm-sidebar-group>
+          <div hlmSidebarGroupLabel class="text-muted-foreground/80 h-auto text-[13px]">{{ group.label }}</div>
+          <div hlmSidebarGroupContent>
+            <ul hlmSidebarMenu>
+              @for (item of group.items; track item.to) {
+                <li hlmSidebarMenuItem>
+                  <a
+                    hlmSidebarMenuButton
+                    class="h-8 text-[13px] font-medium"
+                    [routerLink]="item.to"
+                    routerLinkActive
+                    ariaCurrentWhenActive="page"
+                    [routerLinkActiveOptions]="{ exact: item.exact }"
+                    #link="routerLinkActive"
+                    [isActive]="link.isActive"
+                    [tooltip]="item.label"
+                  >
+                    <ng-icon [name]="item.icon" />
+                    <span>{{ item.label }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        </hlm-sidebar-group>
+      }
     </hlm-sidebar-content>
-    <hlm-sidebar-footer class="gap-2">
-      <div class="truncate text-xs text-muted-foreground">{{ session.user()?.name }}</div>
-      <div class="truncate text-xs text-muted-foreground">{{ session.user()?.email }}</div>
-      <button hlmBtn variant="outline" size="sm" type="button" (click)="logout()">Sign out</button>
+    <hlm-sidebar-footer>
+      <div class="flex items-center gap-2 px-1 py-1">
+        <span class="bg-muted flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium">{{ initials() }}</span>
+        <div class="min-w-0 flex-1 leading-tight">
+          <div class="truncate text-[13px] font-medium">{{ session.user()?.name }}</div>
+          <div class="text-muted-foreground truncate text-xs">{{ session.user()?.email }}</div>
+        </div>
+        <button hlmBtn variant="ghost" size="icon" type="button" (click)="logout()" aria-label="Sign out">
+          <ng-icon name="lucideLogOut" />
+        </button>
+      </div>
     </hlm-sidebar-footer>
     <button hlmSidebarRail type="button" aria-label="Toggle sidebar"></button>
   </hlm-sidebar>
 
-  <main hlmSidebarInset>
-    <header class="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+  <main hlmSidebarInset class="bg-background">
+    <header class="flex h-12 shrink-0 items-center gap-2 border-b px-3">
       <button hlmSidebarTrigger type="button" aria-label="Open navigation"></button>
-      <span class="font-semibold md:hidden">{{ session.productName() }}</span>
-      <div class="ms-auto flex items-center gap-1">
+      <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5 text-[13px]">
+        <span class="text-muted-foreground hidden sm:inline">Workspace</span>
+        <ng-icon name="lucideChevronRight" class="text-muted-foreground hidden size-3.5 sm:inline" />
+        <span class="truncate font-medium">{{ crumb() }}</span>
+      </nav>
+      <div class="ms-auto">
         <button hlmBtn variant="ghost" size="icon" type="button" (click)="theme.toggle()" [attr.aria-pressed]="theme.dark()">
           <ng-icon [name]="theme.dark() ? 'lucideSun' : 'lucideMoon'" />
           <span class="sr-only">{{ theme.dark() ? 'Use light theme' : 'Use dark theme' }}</span>
         </button>
-        <button hlmBtn variant="outline" type="button" (click)="openSearch()" aria-keyshortcuts="/">
-          <ng-icon name="lucideSearch" />
-          Search
-          <kbd class="text-muted-foreground hidden text-xs sm:inline">/</kbd>
-        </button>
       </div>
     </header>
-    <div class="flex-1 overflow-auto p-4 md:p-6">
+    <div class="flex-1 overflow-auto p-3 md:p-4">
       <router-outlet />
     </div>
   </main>

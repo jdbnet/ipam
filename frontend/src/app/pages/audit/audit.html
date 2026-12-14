@@ -1,7 +1,7 @@
 <div class="grid gap-6">
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Audit</h1>
+      <h1 class="text-base font-medium tracking-tight">Audit</h1>
       <p class="text-muted-foreground text-sm">{{ total() }} events</p>
     </div>
     <a hlmBtn variant="outline" [href]="exportUrl()">Export CSV</a>
@@ -39,29 +39,7 @@
     <p class="text-destructive text-sm">{{ error() }}</p>
   }
 
-  <div hlmTableContainer class="table-region" role="region" tabindex="0" aria-labelledby="audit-title">
-    <table hlmTable>
-      <caption hlmCaption id="audit-title" class="sr-only">Audit log</caption>
-      <thead hlmTHead>
-        <tr hlmTr>
-          <th hlmTh scope="col">When</th>
-          <th hlmTh scope="col">User</th>
-          <th hlmTh scope="col">Action</th>
-          <th hlmTh scope="col">Details</th>
-        </tr>
-      </thead>
-      <tbody hlmTBody>
-        @for (entry of items(); track entry.id) {
-          <tr hlmTr>
-            <th hlmTh scope="row" data-label="When">{{ formatTime(entry.timestamp) }}</th>
-            <td hlmTd data-label="User">{{ entry.user_name }}</td>
-            <td hlmTd data-label="Action">{{ entry.action }}</td>
-            <td hlmTd data-label="Details">{{ entry.details }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+  <app-data-table [columns]="columns()" [data]="items()" caption="Audit log" label="Audit log" />
 
   <div class="flex items-center gap-2">
     <button hlmBtn variant="outline" type="button" (click)="page(-1)" [disabled]="offset() === 0">Previous</button>

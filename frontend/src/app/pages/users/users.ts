@@ -6,12 +6,18 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
-import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
+import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { PermissionRow, RoleRow, UserRow } from '../../core/models';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
+import { RowActions } from '../../shared/data-table/cells';
+import { DataTable } from '../../shared/data-table/data-table';
+import { type DataTableFeatures } from '../../shared/data-table/features';
+
+const userColumnHelper = createColumnHelper<DataTableFeatures, UserRow>();
+const roleColumnHelper = createColumnHelper<DataTableFeatures, RoleRow>();
 
 @Component({
   selector: 'app-users',
@@ -22,8 +28,8 @@ import { Confirm } from '../../shared/confirm';
     HlmFieldImports,
     HlmInputImports,
     HlmSwitchImports,
-    HlmTableImports,
     HlmTabsImports,
+    DataTable,
     Confirm,
   ],
   templateUrl: './users.html',
@@ -52,6 +58,59 @@ export class Users {
   readonly apiKey = signal('');
   readonly pendingUser = signal<UserRow | null>(null);
   readonly pendingRole = signal<RoleRow | null>(null);
+
+  readonly userColumns = computed(() => {
+    this.session.permissions();
+    return userColumnHelper.columns([
+      userColumnHelper.accessor('name', { header: 'Name', sortFn: 'alphanumeric' }),
+      userColumnHelper.accessor('email', { header: 'Email', sortFn: 'alphanumeric' }),
+      userColumnHelper.accessor('role_name', { header: 'Role', sortFn: 'alphanumeric' }),
+      userColumnHelper.display({
+        id: 'actions',
+        header: '',
+        enableSorting: false,
+        cell: ({ row }) =>
+          flexRenderComponent(RowActions, {
+            inputs: {
+              actions: this.session.can('manage_users')
+                ? [
+                    { label: 'Edit', run: () => this.openEditUser(row.original) },
+                    { label: 'Delete', variant: 'destructive' as const, run: () => this.pendingUser.set(row.original) },
+                  ]
+                : [],
+            },
+          }),
+      }),
+    ]);
+  });
+
+  readonly roleColumns = computed(() => {
+    this.session.permissions();
+    return roleColumnHelper.columns([
+      roleColumnHelper.accessor('name', { header: 'Name', sortFn: 'alphanumeric' }),
+      roleColumnHelper.accessor((row) => (row.require_2fa ? 'Required' : 'Optional'), {
+        id: 'require_2fa',
+        header: '2FA',
+        sortFn: 'alphanumeric',
+      }),
+      roleColumnHelper.display({
+        id: 'actions',
+        header: '',
+        enableSorting: false,
+        cell: ({ row }) =>
+          flexRenderComponent(RowActions, {
+            inputs: {
+              actions: this.session.can('manage_roles')
+                ? [
+                    { label: 'Edit', run: () => this.openEditRole(row.original) },
+                    { label: 'Delete', variant: 'destructive' as const, run: () => this.pendingRole.set(row.original) },
+                  ]
+                : [],
+            },
+          }),
+      }),
+    ]);
+  });
 
   readonly permissionGroups = computed(() => {
     const groups = new Map<string, PermissionRow[]>();

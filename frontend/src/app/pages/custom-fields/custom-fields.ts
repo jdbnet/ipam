@@ -1,16 +1,21 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
-import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
+import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { CustomFieldDef } from '../../core/models';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
+import { RowActions, TableText } from '../../shared/data-table/cells';
+import { DataTable } from '../../shared/data-table/data-table';
+import { type DataTableFeatures } from '../../shared/data-table/features';
+
+const fieldColumns = createColumnHelper<DataTableFeatures, CustomFieldDef>();
 
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'checkbox', 'date'];
 
@@ -22,8 +27,8 @@ const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'checkbox', 'date']
     HlmFieldImports,
     HlmInputImports,
     HlmSwitchImports,
-    HlmTableImports,
     HlmTabsImports,
+    DataTable,
     Confirm,
   ],
   templateUrl: './custom-fields.html',
@@ -44,6 +49,45 @@ export class CustomFields {
   readonly required = signal(false);
   readonly helpText = signal('');
   readonly pendingDelete = signal<CustomFieldDef | null>(null);
+
+  readonly columns = computed(() => {
+    this.session.permissions();
+    this.fields();
+    return fieldColumns.columns([
+      fieldColumns.accessor('name', { header: 'Name', enableSorting: false }),
+      fieldColumns.accessor('field_key', {
+        header: 'Key',
+        enableSorting: false,
+        cell: ({ getValue }) => flexRenderComponent(TableText, { inputs: { text: getValue(), mono: true } }),
+      }),
+      fieldColumns.accessor('field_type', { header: 'Type', enableSorting: false }),
+      fieldColumns.accessor((row) => (row.required ? 'Yes' : 'No'), {
+        id: 'required',
+        header: 'Required',
+        enableSorting: false,
+      }),
+      fieldColumns.display({
+        id: 'actions',
+        header: '',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const index = this.fields().findIndex((field) => field.id === row.original.id);
+          return flexRenderComponent(RowActions, {
+            inputs: {
+              actions: this.session.can('manage_custom_fields')
+                ? [
+                    { label: 'Up', variant: 'ghost' as const, run: () => void this.move(index, -1) },
+                    { label: 'Down', variant: 'ghost' as const, run: () => void this.move(index, 1) },
+                    { label: 'Edit', run: () => this.openEdit(row.original) },
+                    { label: 'Delete', variant: 'destructive' as const, run: () => this.pendingDelete.set(row.original) },
+                  ]
+                : [],
+            },
+          });
+        },
+      }),
+    ]);
+  });
 
   constructor() {
     void this.load();

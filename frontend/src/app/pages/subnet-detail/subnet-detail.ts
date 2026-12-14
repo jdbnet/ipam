@@ -1,29 +1,32 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
-import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmTableImports } from '@spartan-ng/helm/table';
+import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
-import type { Subnet } from '../../core/models';
+import type { Subnet, SubnetIp } from '../../core/models';
 import { Session } from '../../core/session';
+import { NoteField, RowActions, TableLabel, TableLink, TableText } from '../../shared/data-table/cells';
+import { DataTable } from '../../shared/data-table/data-table';
+import { type DataTableFeatures } from '../../shared/data-table/features';
 import { FieldValues } from '../../shared/field-values';
+
+const ipColumnHelper = createColumnHelper<DataTableFeatures, SubnetIp>();
 
 @Component({
   selector: 'app-subnet-detail',
   imports: [
     RouterLink,
-    HlmBadgeImports,
     HlmButtonImports,
     HlmCardImports,
     HlmDialogImports,
     HlmFieldImports,
     HlmInputImports,
-    HlmTableImports,
+    DataTable,
     FieldValues,
   ],
   templateUrl: './subnet-detail.html',
@@ -44,6 +47,64 @@ export class SubnetDetail {
   readonly historyIp = signal('');
   readonly history = signal<{ timestamp?: string; action?: string; details?: string }[]>([]);
 
+  readonly addresses = computed(() => this.subnet()?.ip_addresses ?? []);
+
+  readonly columns = computed(() => {
+    const notes = this.notes();
+    return ipColumnHelper.columns([
+      ipColumnHelper.accessor('ip', {
+        header: 'Address',
+        sortFn: 'alphanumeric',
+        cell: ({ getValue }) => flexRenderComponent(TableText, { inputs: { text: getValue(), mono: true } }),
+      }),
+      ipColumnHelper.accessor('hostname', {
+        header: 'Hostname',
+        sortFn: 'alphanumeric',
+        cell: ({ row }) =>
+          flexRenderComponent(TableLabel, {
+            inputs: {
+              text: this.isDhcp(row.original.hostname) ? '' : (row.original.hostname ?? ''),
+              badge: this.isDhcp(row.original.hostname) ? 'DHCP' : '',
+            },
+          }),
+      }),
+      ipColumnHelper.accessor('device_name', {
+        header: 'Device',
+        sortFn: 'alphanumeric',
+        cell: ({ row }) =>
+          row.original.device_id
+            ? flexRenderComponent(TableLink, {
+                inputs: { link: ['/devices', row.original.device_id], label: row.original.device_name ?? '' },
+              })
+            : '',
+      }),
+      ipColumnHelper.display({
+        id: 'notes',
+        header: 'Notes',
+        enableSorting: false,
+        cell: ({ row }) =>
+          flexRenderComponent(NoteField, {
+            inputs: {
+              id: row.original.id,
+              address: row.original.ip,
+              value: notes[row.original.id] ?? '',
+              edit: (id: number, value: string) => this.setNote(id, value),
+              save: (id: number) => void this.saveNotes(id),
+            },
+          }),
+      }),
+      ipColumnHelper.display({
+        id: 'history',
+        header: 'History',
+        enableSorting: false,
+        cell: ({ row }) =>
+          flexRenderComponent(RowActions, {
+            inputs: { actions: [{ label: 'History', variant: 'ghost' as const, run: () => void this.openHistory(row.original.ip) }] },
+          }),
+      }),
+    ]);
+  });
+
   constructor() {
     void this.load();
   }
@@ -55,11 +116,6 @@ export class SubnetDetail {
 
   isDhcp(hostname?: string): boolean {
     return (hostname ?? '').toLowerCase() === 'dhcp';
-  }
-
-  inputValue(event: Event): string {
-    const target = event.target;
-    return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target.value : '';
   }
 
   setNote(ipId: number, value: string): void {

@@ -1,7 +1,7 @@
 <div class="grid gap-6">
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Tags</h1>
+      <h1 class="text-base font-medium tracking-tight">Tags</h1>
       <p class="text-muted-foreground text-sm">Labels you can attach to devices.</p>
     </div>
     @if (session.can('add_tag')) {
@@ -11,39 +11,7 @@
   @if (error()) {
     <p class="text-destructive text-sm">{{ error() }}</p>
   }
-  <div hlmTableContainer class="table-region" role="region" tabindex="0" aria-labelledby="tags-title">
-    <table hlmTable>
-      <caption hlmCaption id="tags-title" class="sr-only">Tags</caption>
-      <thead hlmTHead>
-        <tr hlmTr>
-          <th hlmTh scope="col">Name</th>
-          <th hlmTh scope="col">Color</th>
-          <th hlmTh scope="col">Description</th>
-          <th hlmTh scope="col"></th>
-        </tr>
-      </thead>
-      <tbody hlmTBody>
-        @for (tag of tags(); track tag.id) {
-          <tr hlmTr>
-            <th hlmTh scope="row" data-label="Name">{{ tag.name }}</th>
-            <td hlmTd data-label="Color">
-              <span class="inline-block size-4 rounded-full border" [style.background]="tag.color || 'transparent'"></span>
-              <span class="font-mono">{{ tag.color }}</span>
-            </td>
-            <td hlmTd data-label="Description">{{ tag.description }}</td>
-            <td hlmTd data-label="Actions" class="flex gap-2">
-              @if (session.can('edit_tag')) {
-                <button hlmBtn variant="outline" size="sm" type="button" (click)="openEdit(tag)">Edit</button>
-              }
-              @if (session.can('delete_tag')) {
-                <button hlmBtn variant="destructive" size="sm" type="button" (click)="pendingDelete.set(tag)">Delete</button>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
+  <app-data-table [columns]="columns()" [data]="tags()" caption="Tags" label="Tags" />
 </div>
 
 <hlm-dialog [state]="dialogOpen() ? 'open' : 'closed'" (stateChanged)="dialogOpen.set($event === 'open')">

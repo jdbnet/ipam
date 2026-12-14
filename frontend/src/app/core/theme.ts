@@ -19,13 +19,7 @@ export class Theme {
 
   applyAccent(color: string | undefined): void {
     const hex = normalizeHex(color) ?? DEFAULT_ACCENT;
-    const foreground = contrastForeground(hex);
-    const root = document.documentElement;
-    root.style.setProperty('--primary', hex);
-    root.style.setProperty('--primary-foreground', foreground);
-    root.style.setProperty('--sidebar-primary', hex);
-    root.style.setProperty('--sidebar-primary-foreground', foreground);
-    root.style.setProperty('--ring', hex);
+    document.documentElement.style.setProperty('--brand', hex);
   }
 }
 
@@ -35,12 +29,3 @@ function normalizeHex(color: string | undefined): string | null {
   return null;
 }
 
-function contrastForeground(hex: string): string {
-  const raw = hex.slice(1);
-  const channels = [0, 2, 4].map((index) => {
-    const channel = Number.parseInt(raw.slice(index, index + 2), 16) / 255;
-    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-  return luminance > 0.55 ? '#141416' : '#ffffff';
-}

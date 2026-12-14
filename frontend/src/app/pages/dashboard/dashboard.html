@@ -1,91 +1,87 @@
-<div class="grid gap-6">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight">Home</h1>
-    <p class="text-muted-foreground text-sm">Address space, devices, and the last 24 hours of activity.</p>
-  </div>
-
+<div class="grid gap-3">
   @if (loading()) {
     <p class="text-muted-foreground text-sm">Loading</p>
   } @else if (error()) {
     <p class="text-destructive text-sm">{{ error() }}</p>
   } @else if (stats(); as stats) {
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <section hlmCard>
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section hlmCard size="sm">
         <div hlmCardHeader>
           <p hlmCardDescription>Utilization</p>
-          <h2 hlmCardTitle>{{ stats.utilization_percent }}%</h2>
+          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ stats.utilization_percent }}%</h2>
         </div>
         <div hlmCardContent>
-          <hlm-progress [value]="stats.utilization_percent" [max]="100">
-            <div hlmProgressIndicator></div>
-          </hlm-progress>
-          <p class="text-muted-foreground mt-2 text-xs">{{ stats.used_ips }} used of {{ stats.total_ips }}</p>
+          <p class="text-muted-foreground text-xs">{{ stats.used_ips }} used of {{ stats.total_ips }}</p>
         </div>
       </section>
-      <section hlmCard>
+      <section hlmCard size="sm">
         <div hlmCardHeader>
           <p hlmCardDescription>Available</p>
-          <h2 hlmCardTitle>{{ stats.available_ips }}</h2>
+          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ stats.available_ips }}</h2>
+        </div>
+        <div hlmCardContent>
+          <p class="text-muted-foreground text-xs">Free addresses</p>
         </div>
       </section>
-      <section hlmCard>
+      <section hlmCard size="sm">
         <div hlmCardHeader>
           <p hlmCardDescription>Subnets</p>
-          <h2 hlmCardTitle>{{ stats.subnet_count }}</h2>
+          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ stats.subnet_count }}</h2>
         </div>
-        <div hlmCardContent class="text-muted-foreground text-xs">{{ stats.alerting_subnets }} at 90% or more</div>
+        <div hlmCardContent>
+          <p class="text-xs" [class]="stats.alerting_subnets ? 'text-amber-400' : 'text-emerald-400'">
+            {{ stats.alerting_subnets ? stats.alerting_subnets + ' at 90% or more' : 'None alerting' }}
+          </p>
+        </div>
       </section>
-      <section hlmCard>
+      <section hlmCard size="sm">
         <div hlmCardHeader>
           <p hlmCardDescription>Devices</p>
-          <h2 hlmCardTitle>{{ stats.device_count }}</h2>
+          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ stats.device_count }}</h2>
+        </div>
+        <div hlmCardContent>
+          <p class="text-muted-foreground text-xs">Registered in this workspace</p>
         </div>
       </section>
     </div>
 
-    <section class="grid gap-3">
-      <h2 class="text-lg font-semibold">Activity by local hour</h2>
-      <div class="flex h-24 items-end gap-1" role="img" aria-label="Audit events in the last 24 hours, grouped by local hour">
-        @for (point of activity(); track point.hour) {
-          <div
-            class="bg-primary min-h-0.5 flex-1 rounded-sm"
-            [style.block-size.%]="(point.count / maxActivity()) * 100"
-            [attr.title]="hourLabel(point.hour) + ': ' + point.count"
-          ></div>
-        }
-      </div>
-    </section>
+    <div class="grid gap-3 xl:grid-cols-2">
+      <section hlmCard size="sm">
+        <div hlmCardHeader>
+          <h2 hlmCardTitle>Activity</h2>
+          <p hlmCardDescription>Audit events by local hour, last 24 hours</p>
+        </div>
+        <div hlmCardContent>
+          <tanstack-chart hlmChart [options]="activityChart()" />
+        </div>
+      </section>
+      <section hlmCard size="sm">
+        <div hlmCardHeader>
+          <h2 hlmCardTitle>Utilization</h2>
+          <p hlmCardDescription>Used capacity by subnet</p>
+        </div>
+        <div hlmCardContent>
+          @if (overview().length) {
+            <tanstack-chart hlmChart [options]="utilizationChart()" />
+          } @else {
+            <p class="text-muted-foreground text-sm">No subnets yet.</p>
+          }
+        </div>
+      </section>
+    </div>
 
-    <section class="grid gap-3">
-      <h2 id="subnet-overview" class="text-lg font-semibold">Subnets</h2>
-      <div hlmTableContainer class="table-region" role="region" tabindex="0" aria-labelledby="subnet-overview">
-        <table hlmTable>
-          <caption hlmCaption class="sr-only">Subnet utilization</caption>
-          <thead hlmTHead>
-            <tr hlmTr>
-              <th hlmTh scope="col">Name</th>
-              <th hlmTh scope="col">CIDR</th>
-              <th hlmTh scope="col">Site</th>
-              <th hlmTh scope="col">Used</th>
-              <th hlmTh scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody hlmTBody>
-            @for (row of overview(); track row.id) {
-              <tr hlmTr>
-                <th hlmTh scope="row" data-label="Name">
-                  <a [routerLink]="['/subnets', row.id]" class="underline-offset-4 hover:underline">{{ row.name }}</a>
-                </th>
-                <td hlmTd data-label="CIDR" class="font-mono">{{ row.cidr }}</td>
-                <td hlmTd data-label="Site">{{ row.site }}</td>
-                <td hlmTd data-label="Used">{{ row.utilization }}%</td>
-                <td hlmTd data-label="Status">
-                  <span hlmBadge [variant]="row.status === 'alerting' ? 'destructive' : 'secondary'">{{ row.status }}</span>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+    <section hlmCard size="sm" class="gap-0 py-0">
+      <div hlmCardHeader class="border-b py-3">
+        <h2 hlmCardTitle id="subnet-overview">Subnets</h2>
+        <p hlmCardDescription>{{ overview().length }} prefixes</p>
       </div>
+      <app-data-table
+        [columns]="columns()"
+        [data]="overview()"
+        [framed]="false"
+        caption="Subnet utilization"
+        label="Subnet utilization"
+      />
     </section>
   }
+</div>

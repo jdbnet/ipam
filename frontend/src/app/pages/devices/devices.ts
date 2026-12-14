@@ -1,29 +1,23 @@
-import { Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
-import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { Device, Subnet, Tag } from '../../core/models';
 import { Session } from '../../core/session';
+import { TableBadges, TableCheck, TableLink, TableText } from '../../shared/data-table/cells';
+import { DataTable } from '../../shared/data-table/data-table';
+import { type DataTableFeatures } from '../../shared/data-table/features';
+
+const deviceColumns = createColumnHelper<DataTableFeatures, Device>();
 
 @Component({
   selector: 'app-devices',
-  imports: [
-    RouterLink,
-    HlmBadgeImports,
-    HlmButtonImports,
-    HlmDialogImports,
-    HlmFieldImports,
-    HlmInputImports,
-    HlmTableImports,
-    HlmTextareaImports,
-  ],
+  imports: [HlmButtonImports, HlmDialogImports, HlmFieldImports, HlmInputImports, HlmTextareaImports, DataTable],
   templateUrl: './devices.html',
 })
 export class Devices {
@@ -48,6 +42,48 @@ export class Devices {
   readonly bulkNames = signal('');
   readonly bulkTagId = signal('');
   readonly formError = signal('');
+
+  readonly columns = computed(() => {
+    const selected = this.selected();
+    return deviceColumns.columns([
+      deviceColumns.display({
+        id: 'select',
+        header: 'Select',
+        enableSorting: false,
+        cell: ({ row }) =>
+          flexRenderComponent(TableCheck, {
+            inputs: {
+              label: `Select ${row.original.name}`,
+              checked: selected.includes(row.original.id),
+              changed: (checked: boolean) => this.toggleSelected(row.original.id, checked),
+            },
+          }),
+      }),
+      deviceColumns.accessor('name', {
+        header: 'Name',
+        sortFn: 'alphanumeric',
+        cell: ({ row }) =>
+          flexRenderComponent(TableLink, {
+            inputs: { link: ['/devices', row.original.id], label: row.original.name },
+          }),
+      }),
+      deviceColumns.accessor((row) => (row.ip_addresses ?? []).map((ip) => ip.ip).join(', '), {
+        id: 'addresses',
+        header: 'Addresses',
+        sortFn: 'alphanumeric',
+        cell: ({ getValue }) => flexRenderComponent(TableText, { inputs: { text: getValue(), mono: true } }),
+      }),
+      deviceColumns.accessor((row) => (row.tags ?? []).map((tag) => tag.name).join(', '), {
+        id: 'tags',
+        header: 'Tags',
+        sortFn: 'alphanumeric',
+        cell: ({ row }) =>
+          flexRenderComponent(TableBadges, {
+            inputs: { items: (row.original.tags ?? []).map((tag) => tag.name) },
+          }),
+      }),
+    ]);
+  });
 
   constructor() {
     void this.load();

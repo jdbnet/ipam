@@ -1,10 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideChevronRight,
   lucideFileText,
   lucideHouse,
   lucideLayers,
+  lucideLogOut,
   lucideMoon,
   lucideNetwork,
   lucideSearch,
@@ -15,6 +18,7 @@ import {
   lucideUser,
   lucideUsers,
 } from '@ng-icons/lucide';
+import { filter } from 'rxjs';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCommandImports } from '@spartan-ng/helm/command';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
@@ -29,6 +33,7 @@ interface NavItem {
   icon: string;
   exact: boolean;
   permission: string | null;
+  group: 'Workspace' | 'Inventory' | 'Admin';
 }
 
 const EMPTY_RESULTS: SearchResults = {
@@ -65,6 +70,8 @@ const EMPTY_RESULTS: SearchResults = {
       lucideSearch,
       lucideSun,
       lucideMoon,
+      lucideChevronRight,
+      lucideLogOut,
     }),
   ],
   templateUrl: './shell.html',
@@ -75,6 +82,7 @@ export class Shell {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
 
+  readonly url = signal(this.router.url);
   readonly searchOpen = signal(false);
   readonly searchQuery = signal('');
   readonly searchLoading = signal(false);
@@ -87,19 +95,20 @@ export class Shell {
   readonly nav = computed(() =>
     (
       [
-        { to: '/', label: 'Home', icon: 'lucideHouse', exact: true, permission: 'view_index' },
-        { to: '/subnets', label: 'Subnets', icon: 'lucideNetwork', exact: false, permission: 'view_subnet' },
-        { to: '/devices', label: 'Devices', icon: 'lucideServer', exact: false, permission: 'view_devices' },
-        { to: '/racks', label: 'Racks', icon: 'lucideLayers', exact: false, permission: 'view_racks' },
-        { to: '/tags', label: 'Tags', icon: 'lucideTag', exact: true, permission: 'view_tags' },
-        { to: '/audit', label: 'Audit', icon: 'lucideFileText', exact: true, permission: 'view_audit' },
-        { to: '/users', label: 'Users', icon: 'lucideUsers', exact: true, permission: 'view_users' },
+        { to: '/', label: 'Overview', icon: 'lucideHouse', exact: true, permission: 'view_index', group: 'Workspace' },
+        { to: '/subnets', label: 'Subnets', icon: 'lucideNetwork', exact: false, permission: 'view_subnet', group: 'Inventory' },
+        { to: '/devices', label: 'Devices', icon: 'lucideServer', exact: false, permission: 'view_devices', group: 'Inventory' },
+        { to: '/racks', label: 'Racks', icon: 'lucideLayers', exact: false, permission: 'view_racks', group: 'Inventory' },
+        { to: '/tags', label: 'Tags', icon: 'lucideTag', exact: true, permission: 'view_tags', group: 'Inventory' },
+        { to: '/audit', label: 'Audit', icon: 'lucideFileText', exact: true, permission: 'view_audit', group: 'Admin' },
+        { to: '/users', label: 'Users', icon: 'lucideUsers', exact: true, permission: 'view_users', group: 'Admin' },
         {
           to: '/settings',
           label: 'Settings',
           icon: 'lucideSlidersHorizontal',
           exact: true,
           permission: 'view_settings',
+          group: 'Admin',
         },
         {
           to: '/custom-fields',
@@ -107,11 +116,32 @@ export class Shell {
           icon: 'lucideLayers',
           exact: true,
           permission: 'view_custom_fields',
+          group: 'Admin',
         },
-        { to: '/account', label: 'Account', icon: 'lucideUser', exact: true, permission: null },
+        { to: '/account', label: 'Account', icon: 'lucideUser', exact: true, permission: null, group: 'Admin' },
       ] satisfies NavItem[]
     ).filter((item) => !item.permission || this.session.can(item.permission)),
   );
+
+  readonly groups = computed(() => {
+    const order = ['Workspace', 'Inventory', 'Admin'] as const;
+    return order
+      .map((label) => ({ label, items: this.nav().filter((item) => item.group === label) }))
+      .filter((group) => group.items.length > 0);
+  });
+
+  readonly crumb = computed(() => {
+    const path = this.url().split('?')[0].split('#')[0];
+    const match = this.nav().find((item) => (item.exact ? path === item.to : path === item.to || path.startsWith(`${item.to}/`)));
+    return match?.label ?? 'Overview';
+  });
+
+  readonly initials = computed(() => {
+    const name = this.session.user()?.name?.trim() || this.session.user()?.email || 'IP';
+    const parts = name.split(/\s+/).filter(Boolean);
+    const letters = parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : name.slice(0, 2);
+    return letters.toUpperCase();
+  });
 
   readonly hasResults = computed(() => {
     const results = this.results();
@@ -128,6 +158,12 @@ export class Shell {
 
   constructor() {
     document.addEventListener('keydown', this.onKeydown);
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => this.url.set(event.urlAfterRedirects));
   }
 
   openSearch(): void {

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -7,14 +7,19 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmTableImports } from '@spartan-ng/helm/table';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import { formatLocalTime } from '../../core/datetime';
-import type { Device, Subnet, Tag } from '../../core/models';
+import type { Device, IpOnDevice, Subnet, Tag } from '../../core/models';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
+import { RowActions, TableLink, TableText } from '../../shared/data-table/cells';
+import { DataTable } from '../../shared/data-table/data-table';
+import { type DataTableFeatures } from '../../shared/data-table/features';
 import { FieldValues } from '../../shared/field-values';
+
+const addressColumnHelper = createColumnHelper<DataTableFeatures, IpOnDevice>();
 
 @Component({
   selector: 'app-device-detail',
@@ -26,8 +31,8 @@ import { FieldValues } from '../../shared/field-values';
     HlmDialogImports,
     HlmFieldImports,
     HlmInputImports,
-    HlmTableImports,
     HlmTextareaImports,
+    DataTable,
     Confirm,
     FieldValues,
   ],
@@ -53,6 +58,42 @@ export class DeviceDetail {
   readonly history = signal<{ ip?: string; hostname?: string; timestamp?: string; action?: string }[]>([]);
   readonly deleteOpen = signal(false);
   readonly formatTime = formatLocalTime;
+
+  readonly addresses = computed(() => this.device()?.ip_addresses ?? []);
+
+  readonly addressColumns = computed(() => {
+    this.session.permissions();
+    const canRemove = this.session.can('remove_device_ip') || this.session.can('edit_device');
+    return addressColumnHelper.columns([
+      addressColumnHelper.accessor('ip', {
+        header: 'Address',
+        sortFn: 'alphanumeric',
+        cell: ({ getValue }) => flexRenderComponent(TableText, { inputs: { text: getValue(), mono: true } }),
+      }),
+      addressColumnHelper.accessor('subnet_name', {
+        header: 'Subnet',
+        sortFn: 'alphanumeric',
+        cell: ({ row }) =>
+          row.original.subnet_id
+            ? flexRenderComponent(TableLink, {
+                inputs: { link: ['/subnets', row.original.subnet_id], label: row.original.subnet_name ?? '' },
+              })
+            : '',
+      }),
+      addressColumnHelper.accessor('site', { header: 'Site', sortFn: 'alphanumeric' }),
+      addressColumnHelper.display({
+        id: 'remove',
+        header: '',
+        enableSorting: false,
+        cell: ({ row }) =>
+          flexRenderComponent(RowActions, {
+            inputs: {
+              actions: canRemove ? [{ label: 'Remove', variant: 'ghost' as const, run: () => void this.removeAddress(row.original.id) }] : [],
+            },
+          }),
+      }),
+    ]);
+  });
 
   constructor() {
     void this.load();

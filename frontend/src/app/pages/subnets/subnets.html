@@ -1,7 +1,7 @@
 <div class="grid gap-6">
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight">Subnets</h1>
+      <h1 class="text-base font-medium tracking-tight">Subnets</h1>
       <p class="text-muted-foreground text-sm">Sites and prefixes, ordered the way you arrange them.</p>
     </div>
     @if (session.can('add_subnet')) {
@@ -32,7 +32,7 @@
           </div>
           <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             @for (subnet of group.subnets; track subnet.id; let index = $index) {
-              <article hlmCard>
+              <article hlmCard size="sm">
                 <div hlmCardHeader>
                   <a hlmCardTitle [routerLink]="['/subnets', subnet.id]" class="hover:underline">{{ subnet.name }}</a>
                   <p hlmCardDescription class="font-mono">{{ subnet.cidr }}</p>

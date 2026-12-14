@@ -1,18 +1,23 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmTableImports } from '@spartan-ng/helm/table';
+import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { Tag } from '../../core/models';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
+import { ColorSwatch, RowActions } from '../../shared/data-table/cells';
+import { DataTable } from '../../shared/data-table/data-table';
+import { type DataTableFeatures } from '../../shared/data-table/features';
+
+const tagColumns = createColumnHelper<DataTableFeatures, Tag>();
 
 @Component({
   selector: 'app-tags',
-  imports: [HlmButtonImports, HlmDialogImports, HlmFieldImports, HlmInputImports, HlmTableImports, Confirm],
+  imports: [HlmButtonImports, HlmDialogImports, HlmFieldImports, HlmInputImports, Confirm, DataTable],
   templateUrl: './tags.html',
 })
 export class Tags {
@@ -28,6 +33,37 @@ export class Tags {
   readonly description = signal('');
   readonly formError = signal('');
   readonly pendingDelete = signal<Tag | null>(null);
+
+  readonly columns = computed(() => {
+    this.session.permissions();
+    return tagColumns.columns([
+      tagColumns.accessor('name', { header: 'Name', sortFn: 'alphanumeric' }),
+      tagColumns.accessor('color', {
+        header: 'Color',
+        enableSorting: false,
+        cell: ({ getValue }) => flexRenderComponent(ColorSwatch, { inputs: { color: getValue() ?? '' } }),
+      }),
+      tagColumns.accessor('description', { header: 'Description', sortFn: 'text' }),
+      tagColumns.display({
+        id: 'actions',
+        header: '',
+        enableSorting: false,
+        cell: ({ row }) =>
+          flexRenderComponent(RowActions, {
+            inputs: {
+              actions: [
+                ...(this.session.can('edit_tag')
+                  ? [{ label: 'Edit', run: () => this.openEdit(row.original) }]
+                  : []),
+                ...(this.session.can('delete_tag')
+                  ? [{ label: 'Delete', variant: 'destructive' as const, run: () => this.pendingDelete.set(row.original) }]
+                  : []),
+              ],
+            },
+          }),
+      }),
+    ]);
+  });
 
   constructor() {
     void this.load();
