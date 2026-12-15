@@ -2,6 +2,7 @@ package server
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -198,16 +199,23 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	res, err := s.db.ExecContext(r.Context(), `INSERT INTO User (name, email, password, role_id) VALUES (?, ?, ?, ?)`, name, email, hash, roleID)
+	actor := userFrom(r.Context())
+	var id int64
+	err = s.withTx(r.Context(), func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(r.Context(), `INSERT INTO User (name, email, password, role_id) VALUES (?, ?, ?, ?)`, name, email, hash, roleID)
+		if err != nil {
+			return err
+		}
+		id, err = res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		return ipam.AddAudit(r.Context(), tx, actorID(actor), "add_user", "Added user '"+name+"' ("+email+")", nil)
+	})
 	if isDuplicate(err) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email already exists"})
 		return
 	}
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	id, err := res.LastInsertId()
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -224,7 +232,16 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	actor := userFrom(r.Context())
 	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
+		var currentName, currentEmail string
+		err := tx.QueryRowContext(r.Context(), `SELECT name, email FROM User WHERE id = ?`, id).Scan(&currentName, &currentEmail)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errString(http.StatusNotFound, "User not found")
+		}
+		if err != nil {
+			return err
+		}
 		if value, exists := body["name"]; exists {
 			if _, err := tx.ExecContext(r.Context(), `UPDATE User SET name = ? WHERE id = ?`, strings.TrimSpace(strVal(value)), id); err != nil {
 				return err
@@ -257,7 +274,7 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		return nil
+		return ipam.AddAudit(r.Context(), tx, actorID(actor), "edit_user", "Updated user '"+currentName+"' ("+currentEmail+")", nil)
 	})
 	if isDuplicate(err) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email already exists"})
@@ -279,8 +296,23 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Cannot delete your own account"})
 		return
 	}
-	if _, err := s.db.ExecContext(r.Context(), `DELETE FROM User WHERE id = ?`, id); err != nil {
-		s.internal(w, err)
+	actor := userFrom(r.Context())
+	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
+		var name, email string
+		err := tx.QueryRowContext(r.Context(), `SELECT name, email FROM User WHERE id = ?`, id).Scan(&name, &email)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errString(http.StatusNotFound, "User not found")
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(r.Context(), `DELETE FROM User WHERE id = ?`, id); err != nil {
+			return err
+		}
+		return ipam.AddAudit(r.Context(), tx, actorID(actor), "delete_user", "Deleted user '"+name+"' ("+email+")", nil)
+	})
+	if err != nil {
+		s.writePlain(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -361,6 +393,7 @@ func (s *Server) createRole(w http.ResponseWriter, r *http.Request) {
 	}
 	description := strings.TrimSpace(strVal(body["description"]))
 	ids := intList(body["permission_ids"])
+	actor := userFrom(r.Context())
 	var id int64
 	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(r.Context(), `INSERT INTO Role (name, description) VALUES (?, ?)`, name, description)
@@ -376,7 +409,7 @@ func (s *Server) createRole(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		return nil
+		return ipam.AddAudit(r.Context(), tx, actorID(actor), "add_role", "Added role '"+name+"'", nil)
 	})
 	if isDuplicate(err) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Role already exists"})
@@ -398,9 +431,19 @@ func (s *Server) updateRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	actor := userFrom(r.Context())
 	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
+		var roleName string
+		err := tx.QueryRowContext(r.Context(), `SELECT name FROM Role WHERE id = ?`, id).Scan(&roleName)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errString(http.StatusNotFound, "Role not found")
+		}
+		if err != nil {
+			return err
+		}
 		if value, exists := body["name"]; exists {
-			if _, err := tx.ExecContext(r.Context(), `UPDATE Role SET name = ? WHERE id = ?`, strings.TrimSpace(strVal(value)), id); err != nil {
+			roleName = strings.TrimSpace(strVal(value))
+			if _, err := tx.ExecContext(r.Context(), `UPDATE Role SET name = ? WHERE id = ?`, roleName, id); err != nil {
 				return err
 			}
 		}
@@ -424,7 +467,7 @@ func (s *Server) updateRole(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		return nil
+		return ipam.AddAudit(r.Context(), tx, actorID(actor), "edit_role", "Updated role '"+roleName+"'", nil)
 	})
 	if isDuplicate(err) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Role already exists"})
@@ -442,7 +485,16 @@ func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	actor := userFrom(r.Context())
 	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
+		var name string
+		err := tx.QueryRowContext(r.Context(), `SELECT name FROM Role WHERE id = ?`, id).Scan(&name)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errString(http.StatusNotFound, "Role not found")
+		}
+		if err != nil {
+			return err
+		}
 		var count int64
 		if err := tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM User WHERE role_id = ?`, id).Scan(&count); err != nil {
 			return err
@@ -456,7 +508,7 @@ func (s *Server) deleteRole(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.ExecContext(r.Context(), `DELETE FROM Role WHERE id = ?`, id); err != nil {
 			return err
 		}
-		return nil
+		return ipam.AddAudit(r.Context(), tx, actorID(actor), "delete_role", "Deleted role '"+name+"'", nil)
 	})
 	if err != nil {
 		s.writePlain(w, err)

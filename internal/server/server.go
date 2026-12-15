@@ -261,6 +261,14 @@ func (s *Server) protectAny(permissions []string, next http.HandlerFunc) http.Ha
 	}
 }
 
+func actorID(user *currentUser) *int64 {
+	if user == nil || user.ID == 0 {
+		return nil
+	}
+	id := user.ID
+	return &id
+}
+
 func (s *Server) auditAPI(r *http.Request, user *currentUser, status int) {
 	if user == nil || user.AuthType != "api_key" || !mutating(r.Method) || s.db == nil {
 		return

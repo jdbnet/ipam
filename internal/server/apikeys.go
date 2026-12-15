@@ -2,11 +2,13 @@ package server
 
 import (
 	"database/sql"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/jdbnet/ipam/internal/auth"
+	"github.com/jdbnet/ipam/internal/ipam"
 )
 
 type apiKeyRow struct {
@@ -87,12 +89,19 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	res, err := s.db.ExecContext(r.Context(), `INSERT INTO ApiKey (name, token, role_id) VALUES (?, ?, ?)`, name, token, roleID)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	id, err := res.LastInsertId()
+	user := userFrom(r.Context())
+	var id int64
+	err = s.withTx(r.Context(), func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(r.Context(), `INSERT INTO ApiKey (name, token, role_id) VALUES (?, ?, ?)`, name, token, roleID)
+		if err != nil {
+			return err
+		}
+		id, err = res.LastInsertId()
+		if err != nil {
+			return err
+		}
+		return ipam.AddAudit(r.Context(), tx, actorID(user), "add_api_key", "Created API key '"+name+"'", nil)
+	})
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -113,14 +122,20 @@ func (s *Server) updateAPIKey(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	res, err := s.db.ExecContext(r.Context(), `UPDATE ApiKey SET name = ?, role_id = ? WHERE id = ?`, name, roleID, id)
+	user := userFrom(r.Context())
+	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(r.Context(), `UPDATE ApiKey SET name = ?, role_id = ? WHERE id = ?`, name, roleID, id)
+		if err != nil {
+			return err
+		}
+		n, _ := res.RowsAffected()
+		if n == 0 {
+			return errString(http.StatusNotFound, "API key not found")
+		}
+		return ipam.AddAudit(r.Context(), tx, actorID(user), "edit_api_key", "Updated API key '"+name+"'", nil)
+	})
 	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "API key not found"})
+		s.writePlain(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -136,14 +151,23 @@ func (s *Server) regenerateAPIKey(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	res, err := s.db.ExecContext(r.Context(), `UPDATE ApiKey SET token = ? WHERE id = ?`, token, id)
+	user := userFrom(r.Context())
+	err = s.withTx(r.Context(), func(tx *sql.Tx) error {
+		var name string
+		err := tx.QueryRowContext(r.Context(), `SELECT name FROM ApiKey WHERE id = ?`, id).Scan(&name)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errString(http.StatusNotFound, "API key not found")
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(r.Context(), `UPDATE ApiKey SET token = ? WHERE id = ?`, token, id); err != nil {
+			return err
+		}
+		return ipam.AddAudit(r.Context(), tx, actorID(user), "regenerate_api_key", "Regenerated API key '"+name+"'", nil)
+	})
 	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "API key not found"})
+		s.writePlain(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"api_key": token})
@@ -154,8 +178,23 @@ func (s *Server) deleteAPIKey(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := s.db.ExecContext(r.Context(), `DELETE FROM ApiKey WHERE id = ?`, id); err != nil {
-		s.internal(w, err)
+	user := userFrom(r.Context())
+	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
+		var name string
+		err := tx.QueryRowContext(r.Context(), `SELECT name FROM ApiKey WHERE id = ?`, id).Scan(&name)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errString(http.StatusNotFound, "API key not found")
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(r.Context(), `DELETE FROM ApiKey WHERE id = ?`, id); err != nil {
+			return err
+		}
+		return ipam.AddAudit(r.Context(), tx, actorID(user), "delete_api_key", "Deleted API key '"+name+"'", nil)
+	})
+	if err != nil {
+		s.writePlain(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

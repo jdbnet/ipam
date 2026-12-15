@@ -43,6 +43,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	err := s.db.QueryRowContext(r.Context(), `SELECT id, password FROM User WHERE email = ?`, email).Scan(&userID, &hash)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && !auth.VerifyPassword(password, hash)) {
 		slog.Info("failed login attempt", "email", email)
+		if auditErr := ipam.AddAudit(r.Context(), s.db, nil, "login_failed", "Failed sign-in for "+email, nil); auditErr != nil {
+			slog.Error("failed to log sign-in", "err", auditErr)
+		}
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid email or password"})
 		return
 	}
@@ -78,12 +81,25 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	if auditErr := ipam.AddAudit(r.Context(), s.db, &userID, "login", "Signed in as "+email, nil); auditErr != nil {
+		slog.Error("failed to log sign-in", "err", auditErr)
+	}
 	slog.Info("user logged in", "email", email)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	if sess := sessionFrom(r.Context()); sess != nil {
+		if sess.LoggedIn && sess.UserID != 0 {
+			id := sess.UserID
+			who := sess.UserEmail
+			if who == "" {
+				who = sess.UserName
+			}
+			if auditErr := ipam.AddAudit(r.Context(), s.db, &id, "logout", "Signed out "+who, nil); auditErr != nil {
+				slog.Error("failed to log sign-out", "err", auditErr)
+			}
+		}
 		sess.Clear()
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -157,7 +173,10 @@ func (s *Server) verify2FA(w http.ResponseWriter, r *http.Request) {
 				return ipam.E(http.StatusUnauthorized, "Invalid verification code")
 			}
 		}
-		return s.establish(r.Context(), tx, sess, sess.PendingUserID)
+		if err := s.establish(r.Context(), tx, sess, sess.PendingUserID); err != nil {
+			return err
+		}
+		return ipam.AddAudit(r.Context(), tx, &sess.UserID, "login", "Signed in with two-factor authentication", nil)
 	})
 	if err != nil {
 		s.writeErr(w, err)
@@ -234,11 +253,14 @@ func (s *Server) setup2FA(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			if sess.PendingUserID == userID {
-				return s.establish(r.Context(), tx, sess, userID)
+				if err := s.establish(r.Context(), tx, sess, userID); err != nil {
+					return err
+				}
+			} else {
+				sess.TempTOTPSecret = ""
+				sess.Mark()
 			}
-			sess.TempTOTPSecret = ""
-			sess.Mark()
-			return nil
+			return ipam.AddAudit(r.Context(), tx, &userID, "enable_2fa", "Enabled two-factor authentication", nil)
 		})
 		if err != nil {
 			s.writeErr(w, err)

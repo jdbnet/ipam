@@ -333,6 +333,7 @@ func (s *Server) updateDevice(w http.ResponseWriter, r *http.Request) {
 		args := []any{}
 		newName = currentName
 		renamed := false
+		described := false
 		if value, exists := body["name"]; exists {
 			newName = strVal(value)
 			if newName != currentName {
@@ -350,6 +351,7 @@ func (s *Server) updateDevice(w http.ResponseWriter, r *http.Request) {
 				if !currentDescription.Valid || text != current {
 					sets = append(sets, "description = ?")
 					args = append(args, text)
+					described = true
 				}
 			}
 		}
@@ -365,6 +367,11 @@ func (s *Server) updateDevice(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			if err := ipam.AddAudit(r.Context(), tx, &user.ID, "rename_device", "Renamed device '"+currentName+"' to '"+newName+"'", nil); err != nil {
+				return err
+			}
+		}
+		if described {
+			if err := ipam.AddAudit(r.Context(), tx, actorID(user), "edit_device", "Updated description for device '"+newName+"'", nil); err != nil {
 				return err
 			}
 		}

@@ -288,6 +288,7 @@ func (s *Server) reorderCustomFields(w http.ResponseWriter, r *http.Request) {
 		}
 		orders = parsed
 	}
+	user := userFrom(r.Context())
 	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
 		for key, value := range orders {
 			fieldID, ok := intVal(key)
@@ -302,7 +303,7 @@ func (s *Server) reorderCustomFields(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		return nil
+		return ipam.AddAudit(r.Context(), tx, actorID(user), "reorder_custom_fields", "Reordered "+entity+" custom fields", nil)
 	})
 	if err != nil {
 		s.writePlain(w, err)

@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/jdbnet/ipam/internal/auth"
+	"github.com/jdbnet/ipam/internal/ipam"
 )
 
 func (s *Server) account(w http.ResponseWriter, r *http.Request) {
@@ -61,8 +62,10 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(r.Context(), `UPDATE User SET password = ? WHERE id = ?`, hashed, user.ID)
-		return err
+		if _, err = tx.ExecContext(r.Context(), `UPDATE User SET password = ? WHERE id = ?`, hashed, user.ID); err != nil {
+			return err
+		}
+		return ipam.AddAudit(r.Context(), tx, actorID(user), "change_password", "Changed password", nil)
 	})
 	if err != nil {
 		s.writePlain(w, err)
@@ -89,10 +92,12 @@ func (s *Server) disable2FA(w http.ResponseWriter, r *http.Request) {
 		if !enabled.Valid || !enabled.Bool {
 			return errString(http.StatusBadRequest, "2FA is not enabled")
 		}
-		_, err := tx.ExecContext(r.Context(), `
+		if _, err := tx.ExecContext(r.Context(), `
 			UPDATE User SET totp_secret = NULL, totp_enabled = FALSE, backup_codes = NULL, two_fa_setup_complete = FALSE
-			WHERE id = ?`, user.ID)
-		return err
+			WHERE id = ?`, user.ID); err != nil {
+			return err
+		}
+		return ipam.AddAudit(r.Context(), tx, actorID(user), "disable_2fa", "Disabled two-factor authentication", nil)
 	})
 	if err != nil {
 		s.writePlain(w, err)
@@ -132,7 +137,7 @@ func (s *Server) regenerateBackupCodes(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		codes = generated
-		return nil
+		return ipam.AddAudit(r.Context(), tx, actorID(user), "regenerate_backup_codes", "Regenerated two-factor backup codes", nil)
 	})
 	if err != nil {
 		s.writePlain(w, err)
