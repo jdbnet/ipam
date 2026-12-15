@@ -1,35 +1,42 @@
-<div
-  class="overflow-hidden rounded-xl"
-  [class.border]="framed()"
-  role="region"
-  tabindex="0"
-  [attr.aria-label]="label() || null"
->
-  <div hlmTableContainer class="table-region">
+<div class="overflow-hidden rounded-lg border" role="region" [attr.aria-label]="label() || null">
+  <div hlmTableContainer>
     <table hlmTable>
-      @if (caption()) {
-        <caption hlmCaption class="sr-only">{{ caption() }}</caption>
+      @if (label()) {
+        <caption class="sr-only">{{ label() }}</caption>
       }
-      <thead hlmTHead>
+      <thead hlmTHead class="bg-muted">
         @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {
-          <tr hlmTr>
+          <tr hlmTr class="hover:bg-transparent">
             @for (header of headerGroup.headers; track header.id) {
-              <th hlmTh [attr.colspan]="header.colSpan">
+              <th
+                hlmTh
+                class="h-9 first:ps-4 last:pe-4"
+                [class]="metaClass(header.column.columnDef.meta)"
+                [attr.colspan]="header.colSpan"
+                [attr.aria-sort]="
+                  header.column.getIsSorted() === 'asc' ? 'ascending' : header.column.getIsSorted() === 'desc' ? 'descending' : null
+                "
+              >
                 @if (!header.isPlaceholder) {
                   <ng-container *flexRender="header.column.columnDef.header; props: header.getContext(); let headerText">
                     @if (header.column.getCanSort()) {
                       <button
                         type="button"
-                        class="inline-flex items-center gap-1 font-medium"
+                        class="hover:text-foreground -ms-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium"
                         (click)="header.column.toggleSorting()"
                       >
                         {{ headerText }}
-                        @if (header.column.getIsSorted() === 'asc') {
-                          <span aria-hidden="true">↑</span>
-                        } @else if (header.column.getIsSorted() === 'desc') {
-                          <span aria-hidden="true">↓</span>
-                        }
-                        <span class="sr-only">Sort</span>
+                        <ng-icon
+                          aria-hidden="true"
+                          class="text-subtle text-xs"
+                          [name]="
+                            header.column.getIsSorted() === 'asc'
+                              ? 'lucideArrowUp'
+                              : header.column.getIsSorted() === 'desc'
+                                ? 'lucideArrowDown'
+                                : 'lucideChevronsUpDown'
+                          "
+                        />
                       </button>
                     } @else {
                       {{ headerText }}
@@ -45,7 +52,7 @@
         @for (row of table.getRowModel().rows; track row.id) {
           <tr hlmTr>
             @for (cell of row.getAllCells(); track cell.id) {
-              <td hlmTd>
+              <td hlmTd class="h-12 first:ps-4 last:pe-4" [class]="metaClass(cell.column.columnDef.meta)">
                 <ng-container *flexRender="cell.column.columnDef.cell; props: cell.getContext(); let value">
                   {{ value }}
                 </ng-container>
@@ -53,11 +60,29 @@
             }
           </tr>
         } @empty {
-          <tr hlmTr>
-            <td hlmTd class="text-muted-foreground h-16 text-center" [attr.colspan]="columns().length">No results.</td>
+          <tr hlmTr class="hover:bg-transparent">
+            <td hlmTd [attr.colspan]="columns().length">
+              @if (loading()) {
+                <p class="text-muted-foreground py-10 text-center text-sm">Loading…</p>
+              } @else {
+                <app-empty [icon]="emptyIcon()" [title]="emptyTitle()" [text]="emptyText()"><ng-content select="[empty]" /></app-empty>
+              }
+            </td>
           </tr>
         }
       </tbody>
     </table>
   </div>
 </div>
+@if (paged() && data().length > pagination().pageSize) {
+  <app-pager
+    [total]="data().length"
+    [pageIndex]="pagination().pageIndex"
+    [pageSize]="pagination().pageSize"
+    [one]="one()"
+    [many]="many()"
+    [selected]="selected()"
+    (pageChange)="setPage($event)"
+    (pageSizeChange)="setPageSize($event)"
+  />
+}

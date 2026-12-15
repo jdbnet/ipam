@@ -1,91 +1,207 @@
 @if (loading()) {
-  <p class="text-muted-foreground text-sm">Loading</p>
-} @else if (error() && !subnet()) {
-  <p class="text-destructive text-sm">{{ error() }}</p>
+  <div class="flex flex-col gap-4">
+    <div hlmSkeleton class="h-10 w-80"></div>
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div hlmSkeleton class="h-40 rounded-xl"></div>
+      }
+    </div>
+    <div hlmSkeleton class="h-96 rounded-lg"></div>
+  </div>
+} @else if (!subnet()) {
+  <app-empty icon="lucideNetwork" title="Subnet not found" [text]="error() || 'It may have been deleted.'" />
 } @else if (subnet(); as subnet) {
-  <div class="grid gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <a routerLink="/subnets" class="text-muted-foreground text-sm underline-offset-4 hover:underline">Subnets</a>
-        <h1 class="text-base font-medium tracking-tight">{{ subnet.name }}</h1>
-        <p class="text-muted-foreground font-mono text-sm">{{ subnet.cidr }} · {{ subnet.site || 'Unassigned' }}</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        @if (session.can('view_dhcp') || session.can('configure_dhcp')) {
-          <button hlmBtn variant="outline" type="button" (click)="openDhcp()">DHCP</button>
-        }
-        @if (session.can('export_subnet_csv')) {
-          <a hlmBtn variant="outline" [href]="exportUrl()">Export CSV</a>
-        }
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
+      <span class="bg-primary/12 text-primary grid size-10 shrink-0 place-items-center rounded-lg" aria-hidden="true">
+        <ng-icon name="lucideNetwork" class="text-lg" />
+      </span>
+      <div class="grid min-w-0 gap-1">
+        <p class="truncate text-lg leading-tight font-semibold">{{ subnet.name }}</p>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span hlmBadge variant="outline" class="font-mono">{{ subnet.cidr }}</span>
+          <span hlmBadge variant="outline">
+            <ng-icon name="lucideMapPin" aria-hidden="true" />
+            {{ subnet.site || 'Unassigned' }}
+          </span>
+          @if (subnet.vlan_id) {
+            <span hlmBadge variant="outline">VLAN {{ subnet.vlan_id }}@if (subnet.vlan_description) { · {{ subnet.vlan_description }} }</span>
+          }
+        </div>
       </div>
     </div>
+    <div class="flex flex-wrap items-center gap-2">
+      @if (session.can('view_dhcp') || session.can('configure_dhcp')) {
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="openDhcp()">
+          <ng-icon name="lucideWifi" />
+          DHCP pool
+        </button>
+      }
+      @if (session.can('export_subnet_csv')) {
+        <a hlmBtn variant="outline" size="sm" [href]="exportUrl()" download>
+          <ng-icon name="lucideDownload" />
+          Export CSV
+        </a>
+      }
+      @if (session.can('edit_subnet')) {
+        <button hlmBtn size="sm" type="button" (click)="editSubnet()">
+          <ng-icon name="lucidePencil" />
+          Edit subnet
+        </button>
+      }
+    </div>
+  </div>
 
-    @if (error()) {
-      <p class="text-destructive text-sm">{{ error() }}</p>
-    }
+  @if (subnet.vlan_notes) {
+    <p class="text-soft -mt-2 max-w-3xl text-sm">{{ subnet.vlan_notes }}</p>
+  }
 
-    <app-data-table
-      [columns]="columns()"
-      [data]="addresses()"
-      [caption]="'Addresses in ' + subnet.name"
-      label="Addresses"
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <app-stat-card
+      label="In use"
+      icon="lucideMapPin"
+      [value]="counts().percent"
+      suffix="%"
+      [headline]="counts().used + ' of ' + counts().all + ' addresses'"
+      [detail]="tone() === 'alert' ? 'At or above the 90% alert line' : tone() === 'warn' ? 'Filling up' : 'Plenty of room'"
+    >
+      <app-status badge [tone]="tone()">{{ tone() === 'alert' ? 'Alerting' : tone() === 'warn' ? 'Filling' : 'Healthy' }}</app-status>
+      <app-meter visual class="w-full self-center" [value]="counts().percent" [showValue]="false" label="Addresses in use" />
+    </app-stat-card>
+    <app-stat-card
+      label="Free"
+      icon="lucideMapPin"
+      [value]="counts().free"
+      headline="Ready to assign"
+      [detail]="counts().free ? 'Pick one from the Free tab below' : 'This subnet is full'"
     />
-
-    <app-field-values
-      entityType="subnet"
-      [entityId]="subnet.id"
-      [values]="subnet.custom_fields ?? {}"
-      [canEdit]="session.can('edit_subnet')"
+    <app-stat-card
+      label="Assigned to devices"
+      icon="lucideServer"
+      [value]="counts().devices"
+      [headline]="counts().used - counts().devices - counts().dhcp + ' with a hostname only'"
+      detail="Addresses linked to a device record"
+    />
+    <app-stat-card
+      label="DHCP pool"
+      icon="lucideWifi"
+      [value]="pool() ? counts().dhcp : 'None'"
+      [headline]="pool() ? pool()!.start_ip + ' – ' + pool()!.end_ip : 'No pool configured'"
+      [detail]="pool()?.excluded_ips ? 'Excluding ' + pool()!.excluded_ips : pool() ? 'Pool addresses stay out of manual assignment' : 'All addresses are manual'"
     />
   </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div hlmTabs [tab]="filter()" (tabActivated)="filter.set($any($event))">
+      <div hlmTabsList aria-label="Show addresses">
+        <button hlmTabsTrigger="all" type="button">All <app-count [value]="counts().all" /></button>
+        <button hlmTabsTrigger="used" type="button">Used <app-count [value]="counts().used" /></button>
+        <button hlmTabsTrigger="free" type="button">Free <app-count [value]="counts().free" /></button>
+        <button hlmTabsTrigger="dhcp" type="button">DHCP <app-count [value]="counts().dhcp" /></button>
+      </div>
+    </div>
+    <app-search placeholder="Filter addresses" [(value)]="query" />
+  </div>
+
+  <app-data-table
+    [columns]="columns()"
+    [data]="rows()"
+    [label]="'Addresses in ' + subnet.name"
+    one="address"
+    many="addresses"
+    [pageSize]="20"
+    emptyIcon="lucideMapPin"
+    [emptyTitle]="query() ? 'No matching addresses' : 'No addresses here'"
+    [emptyText]="query() ? 'Try a different IP, hostname or note.' : ''"
+  />
+
+  <app-field-values entityType="subnet" [entityId]="subnet.id" [values]="subnet.custom_fields ?? {}" [canEdit]="session.can('edit_subnet')" />
 
   <hlm-dialog [state]="dhcpOpen() ? 'open' : 'closed'" (stateChanged)="dhcpOpen.set($event === 'open')">
     <hlm-dialog-content *hlmDialogPortal>
       <hlm-dialog-header>
         <h2 hlmDialogTitle>DHCP pool</h2>
-        <p hlmDialogDescription>Start and end addresses must sit inside the subnet.</p>
+        <p hlmDialogDescription>Addresses in the pool are marked DHCP and kept out of manual assignment. Start and end must sit inside {{ subnet.cidr }}.</p>
       </hlm-dialog-header>
       <form class="grid gap-4" (submit)="saveDhcp($event)">
-        <div hlmField>
-          <label hlmFieldLabel for="dhcp-start">Start IP</label>
-          <input hlmInput id="dhcp-start" name="start_ip" required [disabled]="!session.can('configure_dhcp')" [value]="dhcp().start_ip" (input)="dhcp.update((current) => ({ ...current, start_ip: $any($event.target).value }))" />
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div hlmField>
+            <label hlmFieldLabel for="dhcp-start">Start address</label>
+            <input hlmInput id="dhcp-start" name="start_ip" class="font-mono" required [disabled]="!session.can('configure_dhcp')" [value]="dhcp().start_ip" (input)="patchDhcp({ start_ip: $any($event.target).value })" />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="dhcp-end">End address</label>
+            <input hlmInput id="dhcp-end" name="end_ip" class="font-mono" required [disabled]="!session.can('configure_dhcp')" [value]="dhcp().end_ip" (input)="patchDhcp({ end_ip: $any($event.target).value })" />
+          </div>
         </div>
         <div hlmField>
-          <label hlmFieldLabel for="dhcp-end">End IP</label>
-          <input hlmInput id="dhcp-end" name="end_ip" required [disabled]="!session.can('configure_dhcp')" [value]="dhcp().end_ip" (input)="dhcp.update((current) => ({ ...current, end_ip: $any($event.target).value }))" />
-        </div>
-        <div hlmField>
-          <label hlmFieldLabel for="dhcp-exclude">Excluded IPs</label>
-          <input hlmInput id="dhcp-exclude" name="excluded_ips" [disabled]="!session.can('configure_dhcp')" [value]="dhcp().excluded_ips" (input)="dhcp.update((current) => ({ ...current, excluded_ips: $any($event.target).value }))" />
-          <p hlmFieldDescription>Comma-separated addresses to keep out of the pool.</p>
+          <label hlmFieldLabel for="dhcp-exclude">Excluded addresses</label>
+          <input hlmInput id="dhcp-exclude" name="excluded_ips" class="font-mono" [disabled]="!session.can('configure_dhcp')" [value]="dhcp().excluded_ips" (input)="patchDhcp({ excluded_ips: $any($event.target).value })" />
+          <p hlmFieldDescription>Comma-separated, for reservations inside the range.</p>
         </div>
         @if (dhcpError()) {
           <p hlmFieldError>{{ dhcpError() }}</p>
         }
         <hlm-dialog-footer>
-          <button hlmBtn variant="outline" hlmDialogClose type="button">Close</button>
+          <button hlmBtn variant="outline" hlmDialogClose type="button">{{ session.can('configure_dhcp') ? 'Cancel' : 'Close' }}</button>
           @if (session.can('configure_dhcp')) {
-            <button hlmBtn type="submit">Save pool</button>
+            <button hlmBtn type="submit" [disabled]="dhcpSaving()">{{ dhcpSaving() ? 'Saving…' : 'Save pool' }}</button>
           }
         </hlm-dialog-footer>
       </form>
     </hlm-dialog-content>
   </hlm-dialog>
 
-  <hlm-dialog [state]="historyOpen() ? 'open' : 'closed'" (stateChanged)="historyOpen.set($event === 'open')">
+  <hlm-dialog [state]="noteOpen() ? 'open' : 'closed'" (stateChanged)="noteOpen.set($event === 'open')">
     <hlm-dialog-content *hlmDialogPortal>
       <hlm-dialog-header>
-        <h2 hlmDialogTitle>History for {{ historyIp() }}</h2>
-        <p hlmDialogDescription>Recent changes recorded for this address.</p>
+        <h2 hlmDialogTitle>Note for <span class="font-mono">{{ noteIp()?.ip }}</span></h2>
+        <p hlmDialogDescription>Shown in the Notes column and in exports.</p>
       </hlm-dialog-header>
-      @if (!history().length) {
-        <p class="text-muted-foreground text-sm">No history.</p>
+      <form class="grid gap-4" (submit)="saveNote($event)">
+        <div hlmField>
+          <label hlmFieldLabel for="ip-note" class="sr-only">Note</label>
+          <textarea hlmTextarea id="ip-note" name="notes" rows="3" [value]="noteText()" (input)="noteText.set($any($event.target).value)"></textarea>
+        </div>
+        <hlm-dialog-footer>
+          <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+          <button hlmBtn type="submit" [disabled]="noteSaving()">{{ noteSaving() ? 'Saving…' : 'Save note' }}</button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <hlm-dialog [state]="historyOpen() ? 'open' : 'closed'" (stateChanged)="historyOpen.set($event === 'open')">
+    <hlm-dialog-content class="sm:max-w-lg" *hlmDialogPortal>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>History for <span class="font-mono">{{ historyIp() }}</span></h2>
+        <p hlmDialogDescription>Changes recorded for this address, newest first.</p>
+      </hlm-dialog-header>
+      @if (historyLoading()) {
+        <p class="text-muted-foreground py-6 text-center text-sm">Loading…</p>
+      } @else if (!history().length) {
+        <app-empty icon="lucideHistory" title="No history yet" text="Nothing has been recorded for this address." />
       } @else {
-        <ul class="grid gap-2 text-sm">
-          @for (item of history(); track $index) {
-            <li>{{ item.timestamp }} {{ item.action }} {{ item.details }}</li>
-          }
-        </ul>
+        <ng-scrollbar hlm class="max-h-80">
+          <ol class="grid gap-0 pe-3">
+            @for (item of history(); track $index) {
+              <li class="flex gap-3 border-b py-2.5 last:border-0">
+                <span class="bg-muted text-muted-foreground mt-0.5 grid size-6 shrink-0 place-items-center rounded-full" aria-hidden="true">
+                  <ng-icon name="lucideHistory" class="text-xs" />
+                </span>
+                <div class="grid min-w-0 gap-0.5 text-sm">
+                  <span class="font-medium">{{ item.details || item.action }}</span>
+                  <span class="text-subtle text-xs">
+                    @if (item.details && item.action) {
+                      <span class="font-mono">{{ item.action }}</span> ·
+                    }
+                    {{ formatTime(item.timestamp, 'Unknown time') }}
+                  </span>
+                </div>
+              </li>
+            }
+          </ol>
+        </ng-scrollbar>
       }
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" hlmDialogClose type="button">Close</button>

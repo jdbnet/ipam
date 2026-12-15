@@ -1,13 +1,14 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { Api, errorMessage } from '../../core/api';
 import { Session } from '../../core/session';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { AuthLayout } from '../../shared/auth-layout';
 
 @Component({
   selector: 'app-sso-callback',
-  imports: [RouterLink, HlmCardImports, HlmSpinnerImports],
+  imports: [AuthLayout, HlmButtonImports, RouterLink, HlmSpinnerImports],
   templateUrl: './sso-callback.html',
 })
 export class SsoCallback {

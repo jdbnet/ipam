@@ -2,15 +2,19 @@ import { Component, inject, signal } from '@angular/core';
 import { FormField, FormRoot, email, form, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideEye, lucideEyeOff } from '@ng-icons/lucide';
 import { Api, errorMessage } from '../../core/api';
 import { Session } from '../../core/session';
+import { AuthLayout } from '../../shared/auth-layout';
 
 @Component({
   selector: 'app-login',
-  imports: [FormField, FormRoot, HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports],
+  imports: [AuthLayout, FormField, FormRoot, HlmButtonImports, HlmFieldImports, HlmInputImports, HlmInputGroupImports, NgIcon],
+  providers: [provideIcons({ lucideEye, lucideEyeOff })],
   templateUrl: './login.html',
 })
 export class Login {
@@ -27,6 +31,7 @@ export class Login {
   });
 
   readonly error = signal('');
+  readonly showPassword = signal(false);
   readonly busy = signal(false);
   readonly ssoEnabled = signal(false);
   readonly ssoLoading = signal(false);

@@ -1,35 +1,33 @@
-<div class="flex min-h-svh items-center justify-center p-6">
-  <section hlmCard class="w-full max-w-md">
-    <div hlmCardHeader>
-      <h1 hlmCardTitle class="text-2xl">Two-factor authentication</h1>
-      <p hlmCardDescription>Enter the code from your authenticator app, or a backup code.</p>
-    </div>
-    <form hlmCardContent class="grid gap-4" (submit)="submit($event)">
-      <div hlmField>
-        <label hlmFieldLabel for="code">{{ useBackup() ? 'Backup code' : 'Authentication code' }}</label>
-        <input
-          hlmInput
-          id="code"
-          name="code"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          [value]="code()"
-          (input)="code.set($any($event.target).value)"
-          required
-        />
-        @if (submitted() && !code().trim()) {
-          <p hlmFieldError>Enter a code.</p>
-        }
-      </div>
-      <label class="flex items-center gap-2 text-sm" for="backup">
-        <hlm-checkbox id="backup" [checked]="useBackup()" (checkedChange)="useBackup.set($event)" />
-        Use a backup code
-      </label>
-      @if (error()) {
-        <p hlmFieldError>{{ error() }}</p>
+<app-auth-layout
+  title="Two-factor authentication"
+  [description]="useBackup() ? 'Enter one of your backup codes.' : 'Enter the 6-digit code from your authenticator app.'"
+>
+  <form class="grid gap-5" (submit)="submit($event)">
+    <div hlmField>
+      <label hlmFieldLabel for="code">{{ useBackup() ? 'Backup code' : 'Authentication code' }}</label>
+      <input
+        hlmInput
+        id="code"
+        name="code"
+        class="text-center font-mono text-lg tracking-[0.3em]"
+        [attr.inputmode]="useBackup() ? 'text' : 'numeric'"
+        autocomplete="one-time-code"
+        [value]="code()"
+        (input)="code.set($any($event.target).value)"
+        required
+      />
+      @if (submitted() && !code().trim()) {
+        <p hlmFieldError>Enter a code.</p>
       }
-      <button hlmBtn type="submit" [disabled]="busy()">{{ busy() ? 'Checking' : 'Verify' }}</button>
-      <a routerLink="/login" class="text-muted-foreground text-sm underline-offset-4 hover:underline">Back to sign in</a>
-    </form>
-  </section>
-</div>
+    </div>
+    <label class="text-soft flex items-center gap-2 text-sm" for="backup">
+      <hlm-checkbox id="backup" [checked]="useBackup()" (checkedChange)="useBackup.set($event)" />
+      I'm using a backup code
+    </label>
+    @if (error()) {
+      <p hlmFieldError role="alert">{{ error() }}</p>
+    }
+    <button hlmBtn class="w-full" type="submit" [disabled]="busy()">{{ busy() ? 'Checking…' : 'Verify' }}</button>
+    <a routerLink="/login" class="text-muted-foreground text-center text-sm underline-offset-4 hover:underline">Back to sign in</a>
+  </form>
+</app-auth-layout>

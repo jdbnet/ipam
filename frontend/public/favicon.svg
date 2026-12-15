@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <style>
+    .unit { fill: #23262d; }
+    .link { stroke: #0389d6; }
+    @media (prefers-color-scheme: dark) {
+      .unit { fill: #e9ebef; }
+      .link { stroke: #4aa8ff; }
+    }
+  </style>
+  <defs>
+    <mask id="lights">
+      <rect width="48" height="48" fill="white" />
+      <circle cx="12" cy="16" r="1.8" fill="black" />
+      <circle cx="12" cy="32" r="1.8" fill="black" />
+    </mask>
+  </defs>
+  <g class="unit" mask="url(#lights)">
+    <rect x="6" y="10" width="26" height="12" rx="3" />
+    <rect x="6" y="26" width="26" height="12" rx="3" />
+  </g>
+  <path class="link" d="M32 16 H38 V32 H32 M38 24 H44" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

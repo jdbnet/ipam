@@ -1,39 +1,118 @@
-<div class="grid gap-6">
-  <div>
-    <h1 class="text-base font-medium tracking-tight">Settings</h1>
-    <p class="text-muted-foreground text-sm">Organisation branding shown in the sidebar and browser tab.</p>
-  </div>
-  <form hlmCard class="grid max-w-lg gap-4 p-6" [formRoot]="settingsForm" (submit)="onSubmit($event)">
-    <div hlmField>
-      <label hlmFieldLabel for="org-name">Organisation name</label>
-      <input hlmInput id="org-name" [formField]="settingsForm.org_name" />
-      <p hlmFieldDescription>Shown as “{{ model().org_name.trim() || 'IPAM' }}{{ model().org_name.trim() ? ' IPAM' : '' }}”.</p>
-      @if (settingsForm.org_name().touched()) {
-        @for (item of settingsForm.org_name().errors(); track item.kind) {
-          <p hlmFieldError>{{ item.message }}</p>
-        }
+<div class="grid max-w-4xl gap-4 md:gap-6">
+  <form hlmCard [formRoot]="settingsForm" (submit)="onSubmit($event)">
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Branding</h2>
+      <p hlmCardDescription>Your organisation's name and logo, shown in the sidebar and the browser tab.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5 md:grid-cols-[1fr_12rem]">
+      <div class="grid content-start gap-4">
+        <div hlmField>
+          <label hlmFieldLabel for="org-name">Organisation name</label>
+          <input hlmInput id="org-name" [formField]="settingsForm.org_name" />
+          <p hlmFieldDescription>
+            The app is called “{{ model().org_name.trim() ? model().org_name.trim() + ' IPAM' : 'IPAM' }}”.
+          </p>
+          @if (settingsForm.org_name().touched()) {
+            @for (item of settingsForm.org_name().errors(); track item.kind) {
+              <p hlmFieldError>{{ item.message }}</p>
+            }
+          }
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="org-logo">Logo URL</label>
+          <input
+            hlmInput
+            id="org-logo"
+            placeholder="https://example.com/logo.png"
+            [formField]="settingsForm.org_logo"
+          />
+          <p hlmFieldDescription>A square PNG works best. It is also used as the favicon.</p>
+        </div>
+      </div>
+
+      <div class="grid content-start gap-2">
+        <span class="text-sm font-medium">Preview</span>
+        <div class="bg-sidebar flex items-center gap-2 rounded-lg border p-2">
+          <span class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+            @if (customLogo(model().org_logo)) {
+              <img [src]="model().org_logo" alt="" class="size-full object-contain" />
+            } @else {
+              <app-logo class="size-7" />
+            }
+          </span>
+          <span class="grid min-w-0 leading-tight">
+            <span class="truncate text-sm font-semibold">{{ model().org_name.trim() ? model().org_name.trim() + ' IPAM' : 'IPAM' }}</span>
+            <span class="text-muted-foreground truncate text-xs">{{ session.version() || 'IP address management' }}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <div hlmCardFooter class="justify-between gap-4 border-t">
+      @if (error()) {
+        <p class="text-destructive text-sm">{{ error() }}</p>
+      } @else if (!session.can('manage_settings')) {
+        <p class="text-muted-foreground text-sm">You can view these settings but not change them.</p>
+      } @else {
+        <span></span>
+      }
+      @if (session.can('manage_settings')) {
+        <button hlmBtn size="sm" type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save changes' }}</button>
       }
     </div>
-    <div hlmField>
-      <label hlmFieldLabel for="org-logo">Logo URL</label>
-      <input hlmInput id="org-logo" [formField]="settingsForm.org_logo" />
-      <p hlmFieldDescription>URL or path to a PNG. Also used as the favicon.</p>
-    </div>
-    @if (model().org_logo) {
-      <img [src]="model().org_logo" alt="" class="h-10 w-fit rounded" />
-    }
-    <div hlmField>
-      <label hlmFieldLabel for="accent">Accent color</label>
-      <input hlmInput id="accent" type="color" [formField]="settingsForm.accent_color" />
-      <p hlmFieldDescription>Hex color such as #1ebe8a.</p>
-    </div>
-    @if (error()) {
-      <p hlmFieldError>{{ error() }}</p>
-    }
-    @if (session.can('manage_settings')) {
-      <button hlmBtn type="submit">Save</button>
-    } @else {
-      <p class="text-muted-foreground text-sm">You can view settings but cannot change them.</p>
-    }
   </form>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>REST API</h2>
+      <p hlmCardDescription>Automate subnets, addresses, devices and racks over JSON. Every request runs with the permissions of the key's owner.</p>
+    </div>
+    <div hlmCardContent class="grid gap-5">
+      <div hlmField>
+        <label hlmFieldLabel for="api-base">Base URL</label>
+        <div hlmInputGroup>
+          <input hlmInputGroupInput id="api-base" class="font-mono text-sm" readonly [value]="baseUrl" (focus)="$any($event.target).select()" />
+          <div hlmInputGroupAddon align="inline-end">
+            <button hlmInputGroupButton size="icon-xs" type="button" [attr.aria-label]="copied() === baseUrl ? 'Copied' : 'Copy base URL'" (click)="copy(baseUrl)">
+              <ng-icon [name]="copied() === baseUrl ? 'lucideCheck' : 'lucideCopy'" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid gap-2">
+        <span class="text-sm font-medium">Authenticate</span>
+        <p class="text-muted-foreground text-sm">
+          Send the key in an <code class="text-soft font-mono">X-API-Key</code> header, or as
+          <code class="text-soft font-mono">Authorization: Bearer &lt;key&gt;</code>.
+        </p>
+        <pre class="bg-muted text-soft overflow-x-auto rounded-lg p-3 font-mono text-xs leading-relaxed">curl -H "X-API-Key: $IPAM_KEY" {{ baseUrl }}/subnets</pre>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-3">
+        <a href="/api/docs" target="_blank" rel="noopener" class="hover:bg-muted/60 flex items-start gap-3 rounded-lg border p-3 transition-colors">
+          <span class="bg-primary/12 text-primary grid size-8 shrink-0 place-items-center rounded-md"><ng-icon name="lucideBookOpen" /></span>
+          <span class="grid gap-0.5">
+            <span class="text-sm font-medium">API reference</span>
+            <span class="text-muted-foreground text-xs">Try every endpoint in the browser</span>
+          </span>
+        </a>
+        <a href="/api/openapi.json" target="_blank" rel="noopener" class="hover:bg-muted/60 flex items-start gap-3 rounded-lg border p-3 transition-colors">
+          <span class="bg-muted text-soft grid size-8 shrink-0 place-items-center rounded-md"><ng-icon name="lucideFileJson" /></span>
+          <span class="grid gap-0.5">
+            <span class="text-sm font-medium">OpenAPI spec</span>
+            <span class="text-muted-foreground text-xs">For clients and code generators</span>
+          </span>
+        </a>
+        @if (session.can('view_users')) {
+          <a routerLink="/users" class="hover:bg-muted/60 flex items-start gap-3 rounded-lg border p-3 transition-colors">
+            <span class="bg-muted text-soft grid size-8 shrink-0 place-items-center rounded-md"><ng-icon name="lucideKeyRound" /></span>
+            <span class="grid gap-0.5">
+              <span class="text-sm font-medium">API keys</span>
+              <span class="text-muted-foreground text-xs">Issued per user, from the user's menu</span>
+            </span>
+          </a>
+        }
+      </div>
+    </div>
+  </section>
 </div>

@@ -1,76 +1,201 @@
 @if (loading()) {
-  <p class="text-muted-foreground text-sm">Loading</p>
+  <p class="text-muted-foreground py-10 text-center text-sm">Loading rack…</p>
 } @else if (error() && !rack()) {
-  <p class="text-destructive text-sm">{{ error() }}</p>
+  <div class="flex flex-col items-start gap-3">
+    <p class="text-destructive text-sm">{{ error() }}</p>
+    <a hlmBtn variant="outline" size="sm" routerLink="/racks">Back to racks</a>
+  </div>
 } @else if (rack(); as rack) {
-  <div class="grid gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <a routerLink="/racks" class="text-muted-foreground text-sm underline-offset-4 hover:underline">Racks</a>
-        <h1 class="text-base font-medium tracking-tight">{{ rack.name }}</h1>
-        <p class="text-muted-foreground text-sm">{{ rack.site }} · {{ rack.height_u }}U</p>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex min-w-0 items-center gap-3">
+      <span class="bg-muted grid size-10 shrink-0 place-items-center rounded-lg" aria-hidden="true">
+        <ng-icon name="lucideRuler" class="text-lg" />
+      </span>
+      <div class="min-w-0">
+        <p class="truncate text-lg font-semibold">{{ rack.name }}</p>
+        <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+          <span hlmBadge variant="outline" class="gap-1"><ng-icon name="lucideMapPin" aria-hidden="true" /> {{ rack.site }}</span>
+          <span hlmBadge variant="outline" class="tabular-nums">{{ rack.height_u }}U</span>
+          <app-status [tone]="tone(percent())">{{ percent() }}% full</app-status>
+        </div>
       </div>
+    </div>
+    <div class="flex items-center gap-2">
       @if (session.can('export_rack_csv')) {
-        <a hlmBtn variant="outline" [href]="exportUrl()">Export CSV</a>
+        <a hlmBtn variant="outline" size="sm" [href]="exportUrl()"><ng-icon name="lucideDownload" /> Export CSV</a>
+      }
+      @if (canAdd()) {
+        <button hlmBtn size="sm" type="button" (click)="openAdd()"><ng-icon name="lucidePlus" /> Add to rack</button>
       }
     </div>
-    @if (error()) {
-      <p class="text-destructive text-sm">{{ error() }}</p>
-    }
+  </div>
 
-    <div hlmTabs [tab]="side()" (tabActivated)="side.set($event)">
-      <div hlmTabsList>
-        <button hlmTabsTrigger="front" type="button">Front</button>
-        <button hlmTabsTrigger="back" type="button">Back</button>
-      </div>
-    </div>
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <app-stat-card
+      label="Units used"
+      icon="lucideGauge"
+      [value]="usedU()"
+      [suffix]="'/' + rack.height_u + 'U'"
+      [headline]="networked() + ' networked, ' + (devices().length - networked()) + ' other'"
+      detail="A unit counts once, front or back"
+    >
+      <app-meter visual class="w-full self-center" [value]="percent()" [showValue]="false" label="Rack units used" />
+    </app-stat-card>
+    <app-stat-card
+      label="Front"
+      icon="lucideArrowUpToLine"
+      [value]="frontUsed()"
+      [headline]="(rack.height_u - frontUsed()) + 'U free on the front'"
+      detail="Mounted facing the cold aisle"
+    />
+    <app-stat-card
+      label="Back"
+      icon="lucideArrowDownToLine"
+      [value]="backUsed()"
+      [headline]="(rack.height_u - backUsed()) + 'U free on the back'"
+      detail="PDUs, patch panels, rear-mount kit"
+    />
+    <app-stat-card
+      label="Free units"
+      icon="lucideSquareDashed"
+      [value]="freeU()"
+      suffix="U"
+      [headline]="freeU() ? 'Room for ' + freeU() + ' more 1U devices' : 'Rack is full'"
+      detail="Empty on both faces"
+    />
+  </div>
 
-    <div class="grid gap-1">
-      @for (row of units(); track row.u) {
-        <div class="grid grid-cols-[4rem_1fr] gap-2">
-          <div class="text-muted-foreground py-2 text-end font-mono text-xs">{{ row.u }}U</div>
-          <div class="bg-card flex min-h-10 items-center justify-between rounded-md border px-3 text-sm">
-            @if (side() === 'front' ? row.front : row.back; as mounted) {
-              <span>{{ label(mounted) }}</span>
-              @if (session.can('remove_device_from_rack')) {
-                <button hlmBtn variant="ghost" size="sm" type="button" (click)="remove(mounted.id)">Remove</button>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    @for (face of [{ side: 'front', label: 'Front', slots: front(), used: frontUsed() }, { side: 'back', label: 'Back', slots: back(), used: backUsed() }]; track face.side) {
+      <section hlmCard class="gap-3">
+        <div hlmCardHeader>
+          <h2 hlmCardTitle>{{ face.label }}</h2>
+          <p hlmCardDescription>{{ face.used }} of {{ rack.height_u }}U occupied, top to bottom</p>
+          @if (canAdd()) {
+            <div hlmCardAction>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="openAdd($any(face.side))">
+                <ng-icon name="lucidePlus" /> Add
+              </button>
+            </div>
+          }
+        </div>
+        <div hlmCardContent>
+          <ol class="bg-background overflow-hidden rounded-lg border" [attr.aria-label]="face.label + ' elevation'">
+            @for (slot of face.slots; track slot.kind === 'device' ? 'd' + slot.device.id : 'e' + slot.top) {
+              @if (slot.kind === 'device') {
+                <li class="flex h-10 items-center gap-3 border-b px-3 last:border-b-0">
+                  <span class="text-subtle w-10 shrink-0 font-mono text-xs tabular-nums">U{{ slot.u }}</span>
+                  <span class="min-w-0 flex-1 truncate text-sm font-medium">
+                    @if (slot.device.device_id) {
+                      <a [routerLink]="['/devices', slot.device.device_id]" class="hover:text-primary underline-offset-4 hover:underline">{{ label(slot.device) }}</a>
+                    } @else {
+                      {{ label(slot.device) }}
+                    }
+                  </span>
+                  @if (!slot.device.device_id) {
+                    <span hlmBadge variant="secondary" class="text-muted-foreground font-normal">Non-networked</span>
+                  }
+                  <app-row-menu [actions]="menu(slot.device)" [label]="label(slot.device)" />
+                </li>
+              } @else {
+                <li class="border-b last:border-b-0">
+                  @if (canAdd()) {
+                    <button
+                      type="button"
+                      class="text-subtle hover:bg-muted/60 hover:text-muted-foreground flex h-7 w-full items-center gap-3 px-3 text-left text-xs"
+                      [attr.aria-label]="'Add a device at U' + slot.top + ' ' + face.side"
+                      (click)="openAdd($any(face.side), slot.top)"
+                    >
+                      <span class="w-10 shrink-0 font-mono tabular-nums">U{{ slot.top }}</span>
+                      <span class="flex-1">{{ slot.top === slot.bottom ? 'Empty' : 'Empty to U' + slot.bottom + ' (' + (slot.top - slot.bottom + 1) + 'U)' }}</span>
+                    </button>
+                  } @else {
+                    <div class="text-subtle flex h-7 items-center gap-3 px-3 text-xs">
+                      <span class="w-10 shrink-0 font-mono tabular-nums">U{{ slot.top }}</span>
+                      <span>{{ slot.top === slot.bottom ? 'Empty' : 'Empty to U' + slot.bottom + ' (' + (slot.top - slot.bottom + 1) + 'U)' }}</span>
+                    </div>
+                  }
+                </li>
               }
-            } @else {
-              <span class="text-muted-foreground">Empty</span>
             }
+          </ol>
+        </div>
+      </section>
+    }
+  </div>
+
+  <hlm-dialog [state]="addOpen() ? 'open' : 'closed'" (stateChanged)="addOpen.set($event === 'open')">
+    <hlm-dialog-content class="sm:max-w-md" *hlmDialogPortal>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>Add to {{ rack.name }}</h2>
+        <p hlmDialogDescription>Mount a device at a U position on the front or back.</p>
+      </hlm-dialog-header>
+      <form class="grid gap-4" (submit)="add($event)">
+        <div hlmTabs [tab]="mode()" (tabActivated)="mode.set($any($event)); formError.set('')">
+          <div hlmTabsList class="w-full" aria-label="Device kind">
+            <button hlmTabsTrigger="networked" type="button" class="flex-1" [disabled]="!session.can('add_device_to_rack')">Networked</button>
+            <button hlmTabsTrigger="nonnet" type="button" class="flex-1" [disabled]="!session.can('add_nonnet_device_to_rack')">Non-networked</button>
           </div>
         </div>
-      }
-    </div>
 
-    @if (session.can('add_device_to_rack')) {
-      <div class="grid gap-4 md:grid-cols-2">
-        <form hlmCard class="grid gap-3 p-4" (submit)="addDevice($event)">
-          <h2 class="font-semibold">Add networked device</h2>
+        @if (mode() === 'networked') {
           <div hlmField>
             <label hlmFieldLabel for="rack-device">Device</label>
-            <select hlmInput id="rack-device" [value]="deviceId()" (change)="deviceId.set($any($event.target).value)">
-              <option value="">Choose</option>
-              @for (device of rack.site_devices ?? []; track device.id) {
-                <option [value]="device.id">{{ device.name }}</option>
-              }
-            </select>
+            <hlm-select [value]="deviceId()" (valueChange)="deviceId.set($any($event))" [itemToString]="deviceToString">
+              <hlm-select-trigger buttonId="rack-device" class="w-full"><hlm-select-value placeholder="Choose a device at {{ rack.site }}" /></hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal class="max-h-72">
+                <hlm-select-group>
+                  @for (device of rack.site_devices ?? []; track device.id) {
+                    <hlm-select-item [value]="device.id">{{ device.name }}</hlm-select-item>
+                  }
+                </hlm-select-group>
+              </hlm-select-content>
+            </hlm-select>
+            <p hlmFieldDescription>Devices with an address at this rack's site.</p>
+          </div>
+        } @else {
+          <div hlmField>
+            <label hlmFieldLabel for="nonnet-name">Name</label>
+            <input hlmInput id="nonnet-name" placeholder="PDU, patch panel, shelf…" [value]="nonnetName()" (input)="nonnetName.set($any($event.target).value)" />
+          </div>
+        }
+
+        <div class="grid grid-cols-2 gap-3">
+          <div hlmField>
+            <label hlmFieldLabel for="rack-side">Side</label>
+            <hlm-select [value]="side()" (valueChange)="$event && side.set($any($event))" [itemToString]="sideToString">
+              <hlm-select-trigger buttonId="rack-side" class="w-full"><hlm-select-value /></hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                <hlm-select-group>
+                  @for (item of sides; track item.value) {
+                    <hlm-select-item [value]="item.value">{{ item.label }}</hlm-select-item>
+                  }
+                </hlm-select-group>
+              </hlm-select-content>
+            </hlm-select>
           </div>
           <div hlmField>
             <label hlmFieldLabel for="rack-u">Position (U)</label>
             <input hlmInput id="rack-u" type="number" min="1" [max]="rack.height_u" [value]="position()" (input)="position.set($any($event.target).value)" />
           </div>
-          <button hlmBtn type="submit">Add to {{ side() }}</button>
-        </form>
-        <form hlmCard class="grid gap-3 p-4" (submit)="addNonnet($event)">
-          <h2 class="font-semibold">Add non-networked device</h2>
-          <div hlmField>
-            <label hlmFieldLabel for="nonnet-name">Name</label>
-            <input hlmInput id="nonnet-name" [value]="nonnetName()" (input)="nonnetName.set($any($event.target).value)" />
-          </div>
-          <button hlmBtn type="submit">Add to {{ side() }}</button>
-        </form>
-      </div>
-    }
-  </div>
+        </div>
+        @if (formError()) {
+          <p hlmFieldError>{{ formError() }}</p>
+        }
+        <hlm-dialog-footer>
+          <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+          <button hlmBtn type="submit" [disabled]="saving()">{{ saving() ? 'Adding…' : 'Add to ' + sideToString(side()).toLowerCase() }}</button>
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <app-confirm
+    [open]="pendingRemove() !== null"
+    (openChange)="!$event && pendingRemove.set(null)"
+    title="Remove from rack"
+    [description]="'Take ' + (pendingRemove() ? label(pendingRemove()!) : 'this device') + ' out of U' + (pendingRemove()?.position_u ?? '') + '. The device record is kept.'"
+    action="Remove"
+    (confirmed)="confirmRemove()"
+  />
 }

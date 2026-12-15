@@ -1,58 +1,118 @@
-<div class="grid max-w-lg gap-6">
-  <div>
-    <h1 class="text-base font-medium tracking-tight">Account</h1>
-    <p class="text-muted-foreground text-sm">{{ session.user()?.name }} · {{ session.user()?.email }}</p>
-  </div>
-  @if (error()) {
-    <p class="text-destructive text-sm">{{ error() }}</p>
-  }
-
-  <form hlmCard class="grid gap-4 p-6" [formRoot]="passwordForm" (submit)="changePassword($event)">
-    <h2 class="font-semibold">Change password</h2>
-    <div hlmField>
-      <label hlmFieldLabel for="current-password">Current password</label>
-      <input hlmInput id="current-password" type="password" autocomplete="current-password" [formField]="passwordForm.current" />
-      @if (passwordForm.current().touched()) {
-        @for (item of passwordForm.current().errors(); track item.kind) {
-          <p hlmFieldError>{{ item.message }}</p>
-        }
-      }
+<div class="grid max-w-4xl gap-4 md:gap-6">
+  <section hlmCard>
+    <div hlmCardContent class="flex items-center gap-4">
+      <span class="bg-muted grid size-12 shrink-0 place-items-center rounded-full text-base font-semibold" aria-hidden="true">{{ letters() }}</span>
+      <div class="grid min-w-0 gap-0.5">
+        <p class="truncate text-base font-semibold">{{ session.user()?.name }}</p>
+        <p class="text-muted-foreground truncate text-sm">{{ session.user()?.email }}</p>
+      </div>
+      <div class="ms-auto">
+        <app-status [tone]="profile()?.totp_enabled ? 'ok' : 'warn'">
+          {{ profile()?.totp_enabled ? 'Two-factor on' : 'Two-factor off' }}
+        </app-status>
+      </div>
     </div>
-    <div hlmField>
-      <label hlmFieldLabel for="new-password">New password</label>
-      <input hlmInput id="new-password" type="password" autocomplete="new-password" [formField]="passwordForm.next" />
-      @if (passwordForm.next().touched()) {
-        @for (item of passwordForm.next().errors(); track item.kind) {
-          <p hlmFieldError>{{ item.message }}</p>
-        }
-      }
-    </div>
-    <button hlmBtn type="submit">Update password</button>
-  </form>
+  </section>
 
-  @if (profile()?.totp_enabled) {
-    <section hlmCard class="grid gap-4 p-6">
-      <h2 class="font-semibold">Two-factor authentication</h2>
-      <p class="text-muted-foreground text-sm">
-        {{ profile()?.role_requires_2fa ? 'Your role requires two-factor authentication.' : 'Two-factor authentication is enabled.' }}
-      </p>
-      <form class="grid gap-3" (submit)="disable2fa($event)">
+  <div class="grid gap-4 md:gap-6 lg:grid-cols-2">
+    <form hlmCard [formRoot]="passwordForm" (submit)="changePassword($event)">
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Password</h2>
+        <p hlmCardDescription>Use a long password you don't use anywhere else.</p>
+      </div>
+      <div hlmCardContent class="grid gap-4">
+        <input type="text" class="hidden" autocomplete="username" [value]="session.user()?.email ?? ''" aria-hidden="true" tabindex="-1" />
         <div hlmField>
-          <label hlmFieldLabel for="mfa-password">Password</label>
-          <input hlmInput id="mfa-password" type="password" autocomplete="current-password" [value]="mfaPassword()" (input)="mfaPassword.set($any($event.target).value)" />
-        </div>
-        @if (!profile()?.role_requires_2fa) {
-          <button hlmBtn variant="destructive" type="submit">Disable two-factor authentication</button>
-        }
-        <button hlmBtn variant="outline" type="button" (click)="regenerate($event)">Regenerate backup codes</button>
-      </form>
-      @if (backupCodes().length) {
-        <ul class="bg-muted grid gap-1 rounded-md p-3 font-mono text-sm">
-          @for (code of backupCodes(); track code) {
-            <li>{{ code }}</li>
+          <label hlmFieldLabel for="current-password">Current password</label>
+          <input hlmInput id="current-password" type="password" autocomplete="current-password" [formField]="passwordForm.current" />
+          @if (passwordForm.current().touched()) {
+            @for (item of passwordForm.current().errors(); track item.kind) {
+              <p hlmFieldError>{{ item.message }}</p>
+            }
           }
-        </ul>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="new-password">New password</label>
+          <input hlmInput id="new-password" type="password" autocomplete="new-password" [formField]="passwordForm.next" />
+          @if (passwordForm.next().touched()) {
+            @for (item of passwordForm.next().errors(); track item.kind) {
+              <p hlmFieldError>{{ item.message }}</p>
+            }
+          }
+        </div>
+      </div>
+      <div hlmCardFooter class="mt-auto justify-end border-t">
+        <button hlmBtn size="sm" type="submit">Update password</button>
+      </div>
+    </form>
+
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Two-factor authentication</h2>
+        <p hlmCardDescription>
+          @if (!profile()?.totp_enabled) {
+            Protect your account with a code from an authenticator app.
+          } @else if (profile()?.role_requires_2fa) {
+            On, and required by your role.
+          } @else {
+            On. You'll be asked for a code when you sign in.
+          }
+        </p>
+        <div hlmCardAction>
+          <span
+            class="grid size-8 place-items-center rounded-md"
+            [class]="profile()?.totp_enabled ? 'bg-success/12 text-success' : 'bg-warning/12 text-warning'"
+            aria-hidden="true"
+          >
+            <ng-icon [name]="profile()?.totp_enabled ? 'lucideShieldCheck' : 'lucideShieldOff'" />
+          </span>
+        </div>
+      </div>
+
+      @if (profile()?.totp_enabled) {
+        <form class="contents" (submit)="regenerate($event)">
+          <div hlmCardContent class="grid gap-4">
+            <div hlmField>
+              <label hlmFieldLabel for="mfa-password">Confirm with your password</label>
+              <input
+                hlmInput
+                id="mfa-password"
+                type="password"
+                autocomplete="current-password"
+                [value]="mfaPassword()"
+                (input)="mfaPassword.set($any($event.target).value)"
+              />
+              <p hlmFieldDescription>Needed to make new backup codes or turn two-factor off.</p>
+            </div>
+            @if (backupCodes().length) {
+              <div class="grid gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-medium">New backup codes</span>
+                  <button hlmBtn variant="ghost" size="xs" type="button" (click)="copyCodes()"><ng-icon name="lucideCopy" /> Copy all</button>
+                </div>
+                <ul class="bg-muted grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg p-3 font-mono text-sm">
+                  @for (code of backupCodes(); track code) {
+                    <li>{{ code }}</li>
+                  }
+                </ul>
+                <p class="text-muted-foreground text-xs">Each code works once. Your old codes no longer work.</p>
+              </div>
+            }
+          </div>
+          <div hlmCardFooter class="mt-auto justify-end gap-2 border-t">
+            @if (!profile()?.role_requires_2fa) {
+              <button hlmBtn variant="outline" size="sm" type="button" [disabled]="!mfaPassword()" (click)="disable2fa($event)">
+                <ng-icon name="lucideShieldOff" class="text-destructive" /> Turn off
+              </button>
+            }
+            <button hlmBtn size="sm" type="submit" [disabled]="!mfaPassword()">New backup codes</button>
+          </div>
+        </form>
+      } @else {
+        <div hlmCardFooter class="mt-auto justify-end border-t">
+          <a hlmBtn size="sm" routerLink="/setup-2fa">Set up two-factor</a>
+        </div>
       }
     </section>
-  }
+  </div>
 </div>

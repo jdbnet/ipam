@@ -1,48 +1,131 @@
-<div class="grid gap-6">
-  <div class="flex flex-wrap items-end justify-between gap-3">
-    <div>
-      <h1 class="text-base font-medium tracking-tight">Audit</h1>
-      <p class="text-muted-foreground text-sm">{{ total() }} events</p>
-    </div>
-    <a hlmBtn variant="outline" [href]="exportUrl()">Export CSV</a>
-  </div>
+<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+  <app-stat-card
+    label="Events"
+    icon="lucideFileText"
+    [value]="total().toLocaleString()"
+    [headline]="filtered() ? 'Matching the current filters' : 'Every recorded change'"
+    detail="Sign-ins, edits and deletions"
+  />
+  <app-stat-card
+    label="Last 24 hours"
+    icon="lucideActivity"
+    [value]="last24()"
+    [headline]="previous24() + ' in the 24 hours before'"
+    detail="Hourly, oldest on the left"
+  >
+    <app-trend badge [now]="last24()" [before]="previous24()" versus="the day before" />
+    <app-sparkline visual [values]="hourly()" [labels]="hourlyLabels()" unit="Events" ariaLabel="Audit events per hour, last 24 hours" />
+  </app-stat-card>
+  <app-stat-card
+    label="Most active"
+    icon="lucideUser"
+    [value]="topUser()?.name ?? '—'"
+    [headline]="topUser() ? topUser()!.count + ' events' : 'No activity'"
+    [detail]="'Across the latest ' + recent().length + ' events'"
+  />
+  <app-stat-card
+    label="Most common action"
+    icon="lucideZap"
+    [value]="topAction() ? humanize(topAction()!.name) : '—'"
+    [headline]="topAction() ? topAction()!.count + ' times' : 'No activity'"
+    [detail]="'Across the latest ' + recent().length + ' events'"
+  />
+</div>
 
-  <search>
-    <form class="flex flex-wrap items-end gap-3" (submit)="apply($event)">
-      <div hlmField>
-        <label hlmFieldLabel for="audit-user">User</label>
-        <input hlmInput id="audit-user" name="user" [value]="user()" (input)="user.set($any($event.target).value)" />
-      </div>
-      <div hlmField>
-        <label hlmFieldLabel for="audit-action">Action</label>
-        <select hlmInput id="audit-action" [value]="action()" (change)="action.set($any($event.target).value)">
-          <option value="">Any</option>
-          @for (item of actions(); track item) {
-            <option [value]="item">{{ item }}</option>
-          }
-        </select>
-      </div>
-      <div hlmField>
-        <label hlmFieldLabel for="audit-from">From</label>
-        <input hlmInput id="audit-from" type="date" [value]="from()" (input)="from.set($any($event.target).value)" />
-      </div>
-      <div hlmField>
-        <label hlmFieldLabel for="audit-to">To</label>
-        <input hlmInput id="audit-to" type="date" [value]="to()" (input)="to.set($any($event.target).value)" />
-      </div>
-      <button hlmBtn type="submit">Filter</button>
-      <button hlmBtn variant="ghost" type="button" (click)="clear()">Clear</button>
-    </form>
-  </search>
-
-  @if (error()) {
-    <p class="text-destructive text-sm">{{ error() }}</p>
+<search class="flex flex-wrap items-center gap-2" aria-label="Filter the audit log">
+  <app-search class="sm:w-56" placeholder="Filter by user" [value]="user()" (valueChange)="setUser($event)" />
+  <hlm-select [value]="action()" (valueChange)="setAction($any($event))" [itemToString]="actionToString">
+    <hlm-select-trigger size="sm" class="w-44" aria-label="Action"><hlm-select-value /></hlm-select-trigger>
+    <hlm-select-content *hlmSelectPortal class="max-h-80">
+      <hlm-select-group>
+        <hlm-select-item [value]="all">All actions</hlm-select-item>
+        @for (item of actions(); track item) {
+          <hlm-select-item [value]="item">{{ humanize(item) }}</hlm-select-item>
+        }
+      </hlm-select-group>
+    </hlm-select-content>
+  </hlm-select>
+  <label class="sr-only" for="audit-range">Date range</label>
+  <hlm-date-range-picker
+    align="start"
+    [numberOfMonths]="2"
+    [maxDate]="today"
+    [date]="range()"
+    [formatDates]="formatRange"
+    [autoCloseOnEndSelection]="true"
+    (dateChange)="setRange($event)"
+  >
+    <hlm-date-picker-trigger buttonId="audit-range" class="h-8 w-60 text-sm">Any date</hlm-date-picker-trigger>
+  </hlm-date-range-picker>
+  @if (filtered()) {
+    <button hlmBtn variant="ghost" size="sm" type="button" (click)="clear()"><ng-icon name="lucideX" /> Clear</button>
   }
+  <a hlmBtn variant="outline" size="sm" class="ms-auto" [href]="exportUrl()"><ng-icon name="lucideDownload" /> Export CSV</a>
+</search>
 
-  <app-data-table [columns]="columns()" [data]="items()" caption="Audit log" label="Audit log" />
-
-  <div class="flex items-center gap-2">
-    <button hlmBtn variant="outline" type="button" (click)="page(-1)" [disabled]="offset() === 0">Previous</button>
-    <button hlmBtn variant="outline" type="button" (click)="page(1)" [disabled]="offset() + pageSize >= total()">Next</button>
+<div class="overflow-hidden rounded-lg border" role="region" aria-label="Audit log">
+  <div hlmTableContainer>
+    <table hlmTable>
+      <caption class="sr-only">Audit log, newest first</caption>
+      <thead hlmTHead class="bg-muted">
+        <tr hlmTr class="hover:bg-transparent">
+          <th hlmTh class="h-9 w-48 ps-4">When</th>
+          <th hlmTh class="h-9 w-52">User</th>
+          <th hlmTh class="h-9 w-44">Action</th>
+          <th hlmTh class="h-9 pe-4">Details</th>
+        </tr>
+      </thead>
+      <tbody hlmTBody>
+        @for (row of rows(); track row.id) {
+          <tr hlmTr>
+            <td hlmTd class="h-12 ps-4">
+              <time class="block text-sm tabular-nums" [attr.datetime]="row.iso">{{ row.when }}</time>
+              @if (row.ago) {
+                <span class="text-subtle block text-xs">{{ row.ago }}</span>
+              }
+            </td>
+            <td hlmTd>
+              <span class="flex items-center gap-2">
+                <span class="bg-muted grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-semibold" aria-hidden="true">
+                  {{ initials(row.user_name || 'System') }}
+                </span>
+                <span class="truncate">{{ row.user_name || 'System' }}</span>
+              </span>
+            </td>
+            <td hlmTd>
+              <span hlmBadge variant="outline" class="font-mono text-[11px] font-normal">{{ row.action }}</span>
+            </td>
+            <td hlmTd class="text-soft max-w-0 pe-4">
+              <span class="block truncate" [title]="row.details ?? ''">{{ row.details || '—' }}</span>
+            </td>
+          </tr>
+        } @empty {
+          <tr hlmTr class="hover:bg-transparent">
+            <td hlmTd colspan="4">
+              @if (loading()) {
+                <p class="text-muted-foreground py-10 text-center text-sm">Loading events…</p>
+              } @else {
+                <app-empty
+                  icon="lucideFileText"
+                  [title]="filtered() ? 'No events match' : 'No events yet'"
+                  [text]="filtered() ? 'Try a wider date range or clear the filters.' : 'Changes people make will show up here.'"
+                />
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
   </div>
 </div>
+
+@if (total() > pageSize()) {
+  <app-pager
+    [total]="total()"
+    [pageIndex]="pageIndex()"
+    [pageSize]="pageSize()"
+    one="event"
+    (pageChange)="setPage($event)"
+    (pageSizeChange)="setPageSize($event)"
+  />
+}
