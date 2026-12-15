@@ -1,85 +1,129 @@
-<div class="grid gap-6">
-  <div class="flex flex-wrap items-end justify-between gap-3">
-    <div>
-      <h1 class="text-base font-medium tracking-tight">Devices</h1>
-      <p class="text-muted-foreground text-sm">Hosts, their addresses, and tags.</p>
-    </div>
-    <div class="flex flex-wrap gap-2">
-      @if (session.can('add_device')) {
-        <button hlmBtn type="button" (click)="addOpen.set(true); formError.set('')">Add device</button>
-        <button hlmBtn variant="outline" type="button" (click)="bulkOpen.set(true); formError.set('')">Bulk create</button>
-      }
-    </div>
-  </div>
-
-  <search class="flex flex-wrap items-end gap-3">
-    <div hlmField class="min-w-48">
-      <label hlmFieldLabel for="tag-filter">Tag</label>
-      <select hlmInput id="tag-filter" [value]="tagFilter()" (change)="filterTag($any($event.target).value)">
-        <option value="">All tags</option>
-        @for (tag of tags(); track tag.id) {
-          <option [value]="tag.name">{{ tag.name }}</option>
-        }
-      </select>
-    </div>
-    @if (session.can('assign_device_tag') && selected().length) {
-      <div hlmField class="min-w-48">
-        <label hlmFieldLabel for="bulk-tag">Assign tag</label>
-        <select hlmInput id="bulk-tag" [value]="bulkTagId()" (change)="bulkTagId.set($any($event.target).value)">
-          <option value="">Choose</option>
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <div class="flex flex-wrap items-center gap-2">
+    <app-search placeholder="Search name or IP" [(value)]="query" />
+    <label class="sr-only" for="tag-filter">Filter by tag</label>
+    <hlm-select [value]="tagFilter()" (valueChange)="filterTag($any($event) ?? '')" [itemToString]="tagFilterText">
+      <hlm-select-trigger size="sm" class="w-44" buttonId="tag-filter">
+        <hlm-select-value placeholder="All tags" />
+      </hlm-select-trigger>
+      <hlm-select-content *hlmSelectPortal>
+        <hlm-select-group>
+          <hlm-select-item value="">All tags</hlm-select-item>
           @for (tag of tags(); track tag.id) {
-            <option [value]="tag.id">{{ tag.name }}</option>
+            <hlm-select-item [value]="tag.name">{{ tag.name }}</hlm-select-item>
           }
-        </select>
-      </div>
-      <button hlmBtn type="button" (click)="assignSelectedTag()">Apply to {{ selected().length }}</button>
-    }
-  </search>
-
-  @if (error()) {
-    <p class="text-destructive text-sm">{{ error() }}</p>
+        </hlm-select-group>
+      </hlm-select-content>
+    </hlm-select>
+  </div>
+  @if (session.can('add_device')) {
+    <div class="flex items-center gap-2">
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="openBulk()">
+        <ng-icon name="lucideListPlus" />
+        Bulk create
+      </button>
+      <button hlmBtn size="sm" type="button" (click)="openAdd()">
+        <ng-icon name="lucidePlus" />
+        Add device
+      </button>
+    </div>
   }
-
-  <app-data-table [columns]="columns()" [data]="devices()" caption="Devices" label="Devices" />
 </div>
 
+@if (selected().length) {
+  <div class="bg-muted flex flex-wrap items-center gap-3 rounded-lg px-3 py-2" role="region" aria-label="Bulk actions">
+    <span class="text-sm font-medium tabular-nums">{{ selected().length }} selected</span>
+    <div class="ms-auto flex flex-wrap items-center gap-2">
+      <label class="sr-only" for="bulk-tag">Tag to apply</label>
+      <hlm-select [value]="bulkTagId()" (valueChange)="bulkTagId.set($any($event) ?? null)" [itemToString]="tagName">
+        <hlm-select-trigger size="sm" class="bg-background w-44" buttonId="bulk-tag">
+          <hlm-select-value placeholder="Choose a tag" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-group>
+            @for (tag of tags(); track tag.id) {
+              <hlm-select-item [value]="tag.id">{{ tag.name }}</hlm-select-item>
+            }
+          </hlm-select-group>
+        </hlm-select-content>
+      </hlm-select>
+      <button hlmBtn size="sm" type="button" [disabled]="!bulkTagId()" (click)="applyBulkTag()">Apply tag</button>
+      <button hlmBtn variant="ghost" size="sm" type="button" (click)="selected.set([])">
+        <ng-icon name="lucideX" />
+        Clear
+      </button>
+    </div>
+  </div>
+}
+
+<app-data-table
+  [columns]="columns()"
+  [data]="visible()"
+  label="Devices"
+  one="device"
+  [selected]="selected().length"
+  [loading]="loading()"
+  emptyIcon="lucideServer"
+  [emptyTitle]="query() || tagFilter() ? 'No matching devices' : 'No devices yet'"
+  [emptyText]="query() || tagFilter() ? 'Try a different search or tag.' : 'Add a device, or bulk create several at once.'"
+/>
+
 <hlm-dialog [state]="addOpen() ? 'open' : 'closed'" (stateChanged)="addOpen.set($event === 'open')">
-  <hlm-dialog-content *hlmDialogPortal>
+  <hlm-dialog-content class="sm:max-w-md" *hlmDialogPortal>
     <hlm-dialog-header>
       <h2 hlmDialogTitle>Add device</h2>
-      <p hlmDialogDescription>Create a device and optionally assign a free address.</p>
+      <p hlmDialogDescription>Create a device and, if you like, give it a free address straight away.</p>
     </hlm-dialog-header>
     <form class="grid gap-4" (submit)="create($event)">
       <div hlmField>
         <label hlmFieldLabel for="device-name">Name</label>
-        <input hlmInput id="device-name" name="name" required [value]="name()" (input)="name.set($any($event.target).value)" />
+        <input hlmInput id="device-name" name="name" required autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
       </div>
       <div hlmField>
         <label hlmFieldLabel for="device-desc">Description</label>
-        <textarea hlmTextarea id="device-desc" name="description" rows="3" [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
+        <textarea hlmTextarea id="device-desc" name="description" rows="2" [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
       </div>
-      <label class="flex items-center gap-2 text-sm" for="assign-ip">
-        <input id="assign-ip" type="checkbox" [checked]="assignIp()" (change)="assignIp.set($any($event.target).checked)" />
-        Assign an address
-      </label>
+      <div class="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+        <label for="assign-ip" class="grid gap-0.5 text-sm">
+          <span class="font-medium">Assign an address</span>
+          <span class="text-muted-foreground text-xs">Pick a free IP from one of your subnets.</span>
+        </label>
+        <hlm-switch inputId="assign-ip" [checked]="assignIp()" (checkedChange)="assignIp.set($event)" />
+      </div>
       @if (assignIp()) {
-        <div hlmField>
-          <label hlmFieldLabel for="device-subnet">Subnet</label>
-          <select hlmInput id="device-subnet" [value]="subnetId()" (change)="onSubnetChange($any($event.target).value)">
-            <option value="">Choose</option>
-            @for (subnet of subnets(); track subnet.id) {
-              <option [value]="subnet.id">{{ subnet.name }} ({{ subnet.cidr }})</option>
-            }
-          </select>
-        </div>
-        <div hlmField>
-          <label hlmFieldLabel for="device-ip">Address</label>
-          <select hlmInput id="device-ip" [value]="ipId()" (change)="ipId.set($any($event.target).value)">
-            <option value="">Choose</option>
-            @for (ip of available(); track ip.id) {
-              <option [value]="ip.id">{{ ip.ip }}</option>
-            }
-          </select>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div hlmField>
+            <label hlmFieldLabel for="device-subnet">Subnet</label>
+            <hlm-select [value]="subnetId()" (valueChange)="onSubnetChange($any($event) ?? null)" [itemToString]="subnetName">
+              <hlm-select-trigger buttonId="device-subnet" class="w-full">
+                <hlm-select-value placeholder="Choose a subnet" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal class="max-h-72">
+                <hlm-select-group>
+                  @for (subnet of subnets(); track subnet.id) {
+                    <hlm-select-item [value]="subnet.id">
+                      {{ subnet.name }} <span class="text-muted-foreground font-mono text-xs">{{ subnet.cidr }}</span>
+                    </hlm-select-item>
+                  }
+                </hlm-select-group>
+              </hlm-select-content>
+            </hlm-select>
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="device-ip">Address</label>
+            <hlm-select [value]="ipId()" (valueChange)="ipId.set($any($event) ?? null)" [itemToString]="ipText" [disabled]="!subnetId()">
+              <hlm-select-trigger buttonId="device-ip" class="w-full font-mono">
+                <hlm-select-value [placeholder]="subnetId() ? (available().length ? 'Choose' : 'Subnet is full') : 'Pick a subnet first'" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal class="max-h-72">
+                <hlm-select-group>
+                  @for (ip of available(); track ip.id) {
+                    <hlm-select-item [value]="ip.id"><span class="font-mono">{{ ip.ip }}</span></hlm-select-item>
+                  }
+                </hlm-select-group>
+              </hlm-select-content>
+            </hlm-select>
+          </div>
         </div>
       }
       @if (formError()) {
@@ -87,30 +131,80 @@
       }
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-        <button hlmBtn type="submit">Create</button>
+        <button hlmBtn type="submit" [disabled]="saving()">{{ saving() ? 'Creating…' : 'Create device' }}</button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
 </hlm-dialog>
 
 <hlm-dialog [state]="bulkOpen() ? 'open' : 'closed'" (stateChanged)="bulkOpen.set($event === 'open')">
-  <hlm-dialog-content *hlmDialogPortal>
+  <hlm-dialog-content class="sm:max-w-md" *hlmDialogPortal>
     <hlm-dialog-header>
-      <h2 hlmDialogTitle>Bulk create</h2>
-      <p hlmDialogDescription>One device name per line.</p>
+      <h2 hlmDialogTitle>Bulk create devices</h2>
+      <p hlmDialogDescription>One device name per line. Blank lines are skipped.</p>
     </hlm-dialog-header>
     <form class="grid gap-4" (submit)="bulkCreate($event)">
       <div hlmField>
         <label hlmFieldLabel for="bulk-names">Names</label>
-        <textarea hlmTextarea id="bulk-names" name="names" rows="8" required [value]="bulkNames()" (input)="bulkNames.set($any($event.target).value)"></textarea>
+        <textarea
+          hlmTextarea
+          id="bulk-names"
+          name="names"
+          rows="8"
+          class="font-mono"
+          placeholder="web-01&#10;web-02&#10;db-01"
+          [value]="bulkNames()"
+          (input)="bulkNames.set($any($event.target).value)"
+        ></textarea>
+        <p hlmFieldDescription>{{ bulkCount() }} {{ bulkCount() === 1 ? 'device' : 'devices' }} will be created.</p>
       </div>
       @if (formError()) {
         <p hlmFieldError>{{ formError() }}</p>
       }
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-        <button hlmBtn type="submit">Create</button>
+        <button hlmBtn type="submit" [disabled]="saving() || !bulkCount()">
+          Create {{ bulkCount() || '' }} {{ bulkCount() === 1 ? 'device' : 'devices' }}
+        </button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
 </hlm-dialog>
+
+<hlm-dialog [state]="tagTarget() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && tagTarget.set(null)">
+  <hlm-dialog-content class="sm:max-w-sm" *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>Assign tag</h2>
+      <p hlmDialogDescription>Add a tag to {{ tagTarget()?.name }}.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="applyTagToOne($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="one-tag">Tag</label>
+        <hlm-select [value]="tagTargetId()" (valueChange)="tagTargetId.set($any($event) ?? null)" [itemToString]="tagName">
+          <hlm-select-trigger buttonId="one-tag" class="w-full">
+            <hlm-select-value placeholder="Choose a tag" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-group>
+              @for (tag of tags(); track tag.id) {
+                <hlm-select-item [value]="tag.id">{{ tag.name }}</hlm-select-item>
+              }
+            </hlm-select-group>
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit" [disabled]="!tagTargetId()">Assign</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<app-confirm
+  [open]="pendingDelete() !== null"
+  (openChange)="!$event && pendingDelete.set(null)"
+  title="Delete device"
+  [description]="'Delete ' + (pendingDelete()?.name ?? 'this device') + '? Its addresses are released and it is removed from any rack.'"
+  (confirmed)="confirmDelete()"
+/>

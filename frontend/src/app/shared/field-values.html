@@ -1,58 +1,97 @@
 @if (!loading() && fields().length) {
-  <section hlmCard>
+  <form hlmCard (submit)="save(); $event.preventDefault()">
     <div hlmCardHeader>
       <h2 hlmCardTitle>Custom fields</h2>
-      <p hlmCardDescription>Values stored on this record.</p>
+      <p hlmCardDescription>Extra attributes your organisation tracks on every {{ entityType() }}.</p>
+      @if (canEdit()) {
+        <div hlmCardAction>
+          <button hlmBtn size="sm" type="submit" [disabled]="saving() || !dirty()">{{ saving() ? 'Saving…' : 'Save fields' }}</button>
+        </div>
+      }
     </div>
-    <form hlmCardContent class="grid gap-4" (submit)="save(); $event.preventDefault()">
+    <div hlmCardContent class="grid gap-x-6 gap-y-4 md:grid-cols-2">
       @for (field of fields(); track field.id) {
-        <div hlmField>
-          <label hlmFieldLabel [attr.for]="'cf-' + field.field_key">{{ field.name }}</label>
+        <div hlmField [class.md:col-span-2]="field.field_type === 'textarea'">
           @switch (field.field_type) {
-            @case ('textarea') {
-              <textarea
-                hlmTextarea
-                [id]="'cf-' + field.field_key"
-                [name]="field.field_key"
-                rows="3"
-                [disabled]="!canEdit()"
-                [value]="textValue(field.field_key)"
-                (input)="setValue(field.field_key, $any($event.target).value)"
-              ></textarea>
-            }
             @case ('checkbox') {
-              <hlm-checkbox
-                [id]="'cf-' + field.field_key"
-                [checked]="checkedValue(field.field_key)"
-                [disabled]="!canEdit()"
-                (checkedChange)="setValue(field.field_key, $event)"
-              />
-            }
-            @case ('select') {
-              <select
-                hlmInput
-                [id]="'cf-' + field.field_key"
-                [name]="field.field_key"
-                [disabled]="!canEdit()"
-                [value]="textValue(field.field_key)"
-                (change)="setValue(field.field_key, $any($event.target).value)"
-              >
-                <option value="">Choose</option>
-                @for (option of field.validation_rules?.select_options ?? []; track option) {
-                  <option [value]="option">{{ option }}</option>
-                }
-              </select>
+              <div class="flex items-center gap-2 pt-1">
+                <hlm-checkbox
+                  [id]="'cf-' + field.field_key"
+                  [checked]="checkedValue(field.field_key)"
+                  [disabled]="!canEdit()"
+                  (checkedChange)="setValue(field.field_key, $event)"
+                />
+                <label hlmFieldLabel [attr.for]="'cf-' + field.field_key">
+                  {{ field.name }}
+                  @if (field.required) {
+                    <span class="text-destructive" aria-hidden="true">*</span>
+                  }
+                </label>
+              </div>
             }
             @default {
-              <input
-                hlmInput
-                [id]="'cf-' + field.field_key"
-                [name]="field.field_key"
-                [type]="field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text'"
-                [disabled]="!canEdit()"
-                [value]="textValue(field.field_key)"
-                (input)="setValue(field.field_key, $any($event.target).value)"
-              />
+              <label hlmFieldLabel [attr.for]="'cf-' + field.field_key">
+                {{ field.name }}
+                @if (field.required) {
+                  <span class="text-destructive" aria-hidden="true">*</span>
+                }
+              </label>
+              @switch (field.field_type) {
+                @case ('textarea') {
+                  <textarea
+                    hlmTextarea
+                    [id]="'cf-' + field.field_key"
+                    [name]="field.field_key"
+                    rows="3"
+                    [required]="!!field.required"
+                    [disabled]="!canEdit()"
+                    [value]="textValue(field.field_key)"
+                    (input)="setValue(field.field_key, $any($event.target).value)"
+                  ></textarea>
+                }
+                @case ('select') {
+                  <hlm-select
+                    [value]="textValue(field.field_key) || null"
+                    [disabled]="!canEdit()"
+                    (valueChange)="setValue(field.field_key, $event ?? '')"
+                  >
+                    <hlm-select-trigger class="w-full" [buttonId]="'cf-' + field.field_key">
+                      <hlm-select-value placeholder="Choose…" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-group>
+                        @for (option of field.validation_rules?.select_options ?? []; track option) {
+                          <hlm-select-item [value]="option">{{ option }}</hlm-select-item>
+                        }
+                      </hlm-select-group>
+                    </hlm-select-content>
+                  </hlm-select>
+                }
+                @case ('date') {
+                  <hlm-date-picker
+                    align="start"
+                    [date]="dateValue(field.field_key)"
+                    [disabled]="!canEdit()"
+                    [formatDate]="formatDay"
+                    [autoCloseOnSelect]="true"
+                    (dateChange)="setValue(field.field_key, toIsoDate($event))"
+                  >
+                    <hlm-date-picker-trigger [buttonId]="'cf-' + field.field_key" class="w-full">Pick a date</hlm-date-picker-trigger>
+                  </hlm-date-picker>
+                }
+                @default {
+                  <input
+                    hlmInput
+                    [id]="'cf-' + field.field_key"
+                    [name]="field.field_key"
+                    [type]="field.field_type === 'number' ? 'number' : 'text'"
+                    [required]="!!field.required"
+                    [disabled]="!canEdit()"
+                    [value]="textValue(field.field_key)"
+                    (input)="setValue(field.field_key, $any($event.target).value)"
+                  />
+                }
+              }
             }
           }
           @if (field.help_text) {
@@ -60,15 +99,6 @@
           }
         </div>
       }
-      @if (error()) {
-        <p hlmFieldError>{{ error() }}</p>
-      }
-      @if (message()) {
-        <p class="text-sm text-primary">{{ message() }}</p>
-      }
-      @if (canEdit()) {
-        <button hlmBtn type="submit" [disabled]="saving()">{{ saving() ? 'Saving' : 'Save fields' }}</button>
-      }
-    </form>
-  </section>
+    </div>
+  </form>
 }

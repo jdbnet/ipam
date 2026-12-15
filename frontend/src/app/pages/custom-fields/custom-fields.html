@@ -1,61 +1,191 @@
-<div class="grid gap-6">
-  <div class="flex flex-wrap items-end justify-between gap-3">
-    <div>
-      <h1 class="text-base font-medium tracking-tight">Custom fields</h1>
-      <p class="text-muted-foreground text-sm">Extra attributes for devices and subnets.</p>
+<div hlmTabs [tab]="tab()" (tabActivated)="changeTab($event)" class="gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div hlmTabsList aria-label="Record type">
+      <button hlmTabsTrigger="device" type="button">Devices <app-count [value]="all().device.length" /></button>
+      <button hlmTabsTrigger="subnet" type="button">Subnets <app-count [value]="all().subnet.length" /></button>
     </div>
-    @if (session.can('manage_custom_fields')) {
-      <button hlmBtn type="button" (click)="openCreate()">Add field</button>
+    @if (canManage()) {
+      <button hlmBtn size="sm" type="button" (click)="openCreate()">
+        <ng-icon name="lucidePlus" />
+        Add {{ tab() }} field
+      </button>
     }
   </div>
-  <div hlmTabs [tab]="tab()" (tabActivated)="changeTab($event)">
-    <div hlmTabsList>
-      <button hlmTabsTrigger="device" type="button">Devices</button>
-      <button hlmTabsTrigger="subnet" type="button">Subnets</button>
-    </div>
+</div>
+
+<div class="overflow-hidden rounded-lg border" role="region" [attr.aria-label]="(tab() === 'device' ? 'Device' : 'Subnet') + ' custom fields'">
+  <div hlmTableContainer>
+    <table hlmTable>
+      <caption class="sr-only">
+        {{ tab() === 'device' ? 'Device' : 'Subnet' }} custom fields, in the order they show on each record.
+        @if (canManage()) {
+          Drag the handle to reorder, or use Move up and Move down in a row's menu.
+        }
+      </caption>
+      <thead hlmTHead class="bg-muted">
+        <tr hlmTr class="hover:bg-transparent">
+          @if (canManage()) {
+            <th hlmTh class="h-9 w-10 ps-3"><span class="sr-only">Reorder</span></th>
+          }
+          <th hlmTh class="h-9 w-10 first:ps-4">#</th>
+          <th hlmTh class="h-9">Name</th>
+          <th hlmTh class="h-9">Type</th>
+          <th hlmTh class="h-9">Required</th>
+          <th hlmTh class="hidden h-9 lg:table-cell">Help text</th>
+          <th hlmTh class="h-9 w-12 pe-4"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody
+        hlmTBody
+        cdkDropList
+        cdkDropListLockAxis="y"
+        [cdkDropListData]="fields()"
+        [cdkDropListDisabled]="!canManage()"
+        (cdkDropListDropped)="dropped($event)"
+      >
+        @for (field of fields(); track field.id; let i = $index) {
+          <tr
+            hlmTr
+            cdkDrag
+            #row
+            [cdkDragData]="field"
+            cdkDragPreviewClass="field-drag-preview"
+            class="bg-background"
+            (pointerdown)="measure(row)"
+            (cdkDragStarted)="sizePreview()"
+          >
+            @if (canManage()) {
+              <td hlmTd class="h-12 w-10 ps-3">
+                <button
+                  type="button"
+                  cdkDragHandle
+                  class="text-subtle hover:text-foreground hover:bg-muted grid size-7 cursor-grab place-items-center rounded-md active:cursor-grabbing"
+                  [attr.aria-label]="'Drag to reorder ' + field.name"
+                >
+                  <ng-icon name="lucideGripVertical" aria-hidden="true" />
+                </button>
+              </td>
+            }
+            <td hlmTd class="text-subtle h-12 w-10 tabular-nums first:ps-4">{{ i + 1 }}</td>
+            <td hlmTd class="h-12"><app-field-name [name]="field.name" [fieldKey]="field.field_key" /></td>
+            <td hlmTd class="h-12">
+              <app-field-type [type]="typeLabel(field.field_type)" [options]="field.validation_rules?.select_options?.length ?? 0" />
+            </td>
+            <td hlmTd class="h-12"><app-field-required [required]="!!field.required" /></td>
+            <td hlmTd class="hidden h-12 lg:table-cell"><app-field-text [text]="field.help_text || '—'" [wrap]="true" /></td>
+            <td hlmTd class="h-12 w-12 pe-4"><app-row-menu [actions]="actionsFor(field, i)" [label]="field.name" /></td>
+            <td *cdkDragPlaceholder [attr.colspan]="canManage() ? 7 : 6" class="bg-muted/60 h-12 border-y border-dashed"></td>
+          </tr>
+        } @empty {
+          <tr hlmTr class="hover:bg-transparent">
+            <td hlmTd [attr.colspan]="canManage() ? 7 : 6">
+              @if (loading()) {
+                <p class="text-muted-foreground py-10 text-center text-sm">Loading…</p>
+              } @else {
+                <app-empty
+                  icon="lucideLayoutList"
+                  [title]="'No ' + tab() + ' fields yet'"
+                  [text]="'Custom fields add your own attributes to every ' + tab() + ', such as a serial number or an owner. They show in this order on each record.'"
+                />
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
   </div>
-  @if (error()) {
-    <p class="text-destructive text-sm">{{ error() }}</p>
-  }
-  <app-data-table [columns]="columns()" [data]="fields()" caption="Custom fields" label="Custom fields" />
 </div>
 
 <hlm-dialog [state]="dialogOpen() ? 'open' : 'closed'" (stateChanged)="dialogOpen.set($event === 'open')">
-  <hlm-dialog-content *hlmDialogPortal>
+  <hlm-dialog-content class="sm:max-w-lg" *hlmDialogPortal>
     <hlm-dialog-header>
-      <h2 hlmDialogTitle>{{ editingId() ? 'Edit field' : 'Add field' }}</h2>
-      <p hlmDialogDescription>The key is stored with each record and cannot change later.</p>
+      <h2 hlmDialogTitle>{{ editingId() ? 'Edit field' : 'Add ' + tab() + ' field' }}</h2>
+      <p hlmDialogDescription>
+        {{ editingId() ? 'The key is stored with each record and cannot change.' : 'The key is stored with each record and cannot change later.' }}
+      </p>
     </hlm-dialog-header>
     <form class="grid gap-4" (submit)="save($event)">
-      <div hlmField>
-        <label hlmFieldLabel for="field-name">Name</label>
-        <input hlmInput id="field-name" name="name" required [value]="name()" (input)="name.set($any($event.target).value)" />
-      </div>
-      @if (!editingId()) {
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div hlmField>
+          <label hlmFieldLabel for="field-name">Name</label>
+          <input hlmInput id="field-name" name="name" required placeholder="Serial number" [value]="name()" (input)="setName($any($event.target).value)" />
+        </div>
         <div hlmField>
           <label hlmFieldLabel for="field-key">Key</label>
-          <input hlmInput id="field-key" name="field_key" required [value]="fieldKey()" (input)="fieldKey.set($any($event.target).value)" />
+          <input
+            hlmInput
+            id="field-key"
+            name="field_key"
+            class="font-mono"
+            required
+            [disabled]="!!editingId()"
+            [value]="fieldKey()"
+            (input)="fieldKey.set($any($event.target).value); keyTouched.set(true)"
+          />
+        </div>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div hlmField>
+          <label hlmFieldLabel for="field-type">Type</label>
+          <hlm-select [value]="fieldType()" (valueChange)="$event && fieldType.set($any($event))" [itemToString]="typeToString">
+            <hlm-select-trigger buttonId="field-type" class="w-full"><hlm-select-value /></hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              <hlm-select-group>
+                @for (type of fieldTypes; track type.value) {
+                  <hlm-select-item [value]="type.value">{{ type.label }}</hlm-select-item>
+                }
+              </hlm-select-group>
+            </hlm-select-content>
+          </hlm-select>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="field-default">Default value</label>
+          @if (fieldType() === 'date') {
+            <hlm-date-picker
+              align="start"
+              [date]="fromIsoDate(defaultValue())"
+              [formatDate]="formatDay"
+              [autoCloseOnSelect]="true"
+              (dateChange)="defaultValue.set(toIsoDate($event))"
+            >
+              <hlm-date-picker-trigger buttonId="field-default" class="w-full">No default</hlm-date-picker-trigger>
+            </hlm-date-picker>
+          } @else {
+          <input
+            hlmInput
+            id="field-default"
+            [type]="fieldType() === 'number' ? 'number' : 'text'"
+            [placeholder]="fieldType() === 'checkbox' ? 'true or false' : 'Optional'"
+            [value]="defaultValue()"
+            (input)="defaultValue.set($any($event.target).value)"
+          />
+          }
+        </div>
+      </div>
+      @if (fieldType() === 'select') {
+        <div hlmField>
+          <label hlmFieldLabel for="field-options">Options</label>
+          <textarea hlmTextarea id="field-options" rows="4" placeholder="One option per line" [value]="options()" (input)="options.set($any($event.target).value)"></textarea>
+          <p hlmFieldDescription>Shown as a dropdown on each record, in this order.</p>
         </div>
       }
       <div hlmField>
-        <label hlmFieldLabel for="field-type">Type</label>
-        <select hlmInput id="field-type" [value]="fieldType()" (change)="fieldType.set($any($event.target).value)">
-          @for (type of fieldTypes; track type) {
-            <option [value]="type">{{ type }}</option>
-          }
-        </select>
-      </div>
-      <label class="flex items-center gap-2 text-sm" for="field-required">
-        <hlm-switch id="field-required" [checked]="required()" (checkedChange)="required.set($event)" />
-        Required
-      </label>
-      <div hlmField>
         <label hlmFieldLabel for="field-help">Help text</label>
-        <input hlmInput id="field-help" [value]="helpText()" (input)="helpText.set($any($event.target).value)" />
+        <input hlmInput id="field-help" placeholder="Shown under the field" [value]="helpText()" (input)="helpText.set($any($event.target).value)" />
       </div>
+      <label class="flex items-center justify-between gap-4 rounded-lg border p-3" for="field-required">
+        <span class="grid gap-0.5">
+          <span class="text-sm font-medium">Required</span>
+          <span class="text-muted-foreground text-xs">Records can't be saved without a value.</span>
+        </span>
+        <hlm-switch id="field-required" [checked]="required()" (checkedChange)="required.set($event)" />
+      </label>
+      @if (formError()) {
+        <p hlmFieldError>{{ formError() }}</p>
+      }
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-        <button hlmBtn type="submit">Save</button>
+        <button hlmBtn type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Add field' }}</button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
@@ -65,6 +195,6 @@
   [open]="pendingDelete() !== null"
   (openChange)="!$event && pendingDelete.set(null)"
   title="Delete field"
-  description="Existing values for this field will be removed."
+  [description]="'Delete ' + (pendingDelete()?.name ?? 'this field') + '. Values stored on existing records are removed.'"
   (confirmed)="confirmDelete()"
 />

@@ -1,31 +1,46 @@
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideChevronRight,
+  lucideChevronsUpDown,
+  lucideCircleUser,
+  lucideCornerDownLeft,
   lucideFileText,
   lucideHouse,
-  lucideLayers,
+  lucideLayoutList,
+  lucideListPlus,
   lucideLogOut,
+  lucideMapPin,
   lucideMoon,
   lucideNetwork,
+  lucidePlus,
   lucideSearch,
   lucideServer,
-  lucideSlidersHorizontal,
+  lucideSettings,
   lucideSun,
   lucideTag,
-  lucideUser,
   lucideUsers,
+  lucideWarehouse,
 } from '@ng-icons/lucide';
 import { filter } from 'rxjs';
+import { HlmBreadcrumbImports } from '@spartan-ng/helm/breadcrumb';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCommandImports } from '@spartan-ng/helm/command';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmKbdImports } from '@spartan-ng/helm/kbd';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { HlmSeparatorImports } from '@spartan-ng/helm/separator';
 import { HlmSidebarImports } from '@spartan-ng/helm/sidebar';
+import { NgScrollbarModule } from 'ngx-scrollbar';
 import { Api, errorMessage } from '../../core/api';
 import type { SearchResults } from '../../core/models';
+import { PageTitle } from '../../core/page';
 import { Session } from '../../core/session';
 import { Theme } from '../../core/theme';
+import { initials } from '../../shared/kit';
+import { Logo } from '../../shared/logo';
 
 interface NavItem {
   to: string;
@@ -33,52 +48,84 @@ interface NavItem {
   icon: string;
   exact: boolean;
   permission: string | null;
-  group: 'Workspace' | 'Inventory' | 'Admin';
+  group: 'Workspace' | 'Inventory' | 'Administration';
 }
 
-const EMPTY_RESULTS: SearchResults = {
-  subnets: [],
-  ips: [],
-  devices: [],
-  tags: [],
-  racks: [],
-  sites: [],
-};
+interface CommandAction {
+  label: string;
+  icon: string;
+  permission: string;
+  run: () => void;
+}
+
+const NAV: NavItem[] = [
+  { to: '/', label: 'Overview', icon: 'lucideHouse', exact: true, permission: 'view_index', group: 'Workspace' },
+  { to: '/subnets', label: 'Subnets', icon: 'lucideNetwork', exact: false, permission: 'view_subnet', group: 'Inventory' },
+  { to: '/devices', label: 'Devices', icon: 'lucideServer', exact: false, permission: 'view_devices', group: 'Inventory' },
+  { to: '/racks', label: 'Racks', icon: 'lucideWarehouse', exact: false, permission: 'view_racks', group: 'Inventory' },
+  { to: '/tags', label: 'Tags', icon: 'lucideTag', exact: true, permission: 'view_tags', group: 'Inventory' },
+  { to: '/users', label: 'Users and roles', icon: 'lucideUsers', exact: true, permission: 'view_users', group: 'Administration' },
+  { to: '/custom-fields', label: 'Custom fields', icon: 'lucideLayoutList', exact: true, permission: 'view_custom_fields', group: 'Administration' },
+  { to: '/audit', label: 'Audit log', icon: 'lucideFileText', exact: true, permission: 'view_audit', group: 'Administration' },
+  { to: '/settings', label: 'Settings', icon: 'lucideSettings', exact: true, permission: 'view_settings', group: 'Administration' },
+];
+
+const EMPTY_RESULTS: SearchResults = { subnets: [], ips: [], devices: [], tags: [], racks: [], sites: [] };
+
+/** Server search hits carry this prefix so the palette's filter always keeps them. */
+const HIT = '\u0000hit ';
 
 @Component({
   selector: 'app-shell',
   imports: [
     RouterOutlet,
+    Logo,
     RouterLink,
     RouterLinkActive,
     NgIcon,
-    HlmSidebarImports,
+    NgScrollbarModule,
+    CdkScrollable,
+    HlmBreadcrumbImports,
     HlmButtonImports,
     HlmCommandImports,
+    HlmDropdownMenuImports,
+    HlmKbdImports,
+    HlmScrollAreaImports,
+    HlmSeparatorImports,
+    HlmSidebarImports,
   ],
   providers: [
     provideIcons({
       lucideHouse,
       lucideNetwork,
       lucideServer,
-      lucideLayers,
+      lucideWarehouse,
       lucideTag,
       lucideFileText,
       lucideUsers,
-      lucideSlidersHorizontal,
-      lucideUser,
+      lucideSettings,
+      lucideLayoutList,
+      lucideCircleUser,
       lucideSearch,
       lucideSun,
       lucideMoon,
-      lucideChevronRight,
       lucideLogOut,
+      lucideChevronsUpDown,
+      lucidePlus,
+      lucideListPlus,
+      lucideMapPin,
+      lucideCornerDownLeft,
     }),
   ],
+  host: {
+    '(document:keydown)': 'onKeydown($event)',
+  },
   templateUrl: './shell.html',
 })
 export class Shell {
   readonly session = inject(Session);
   readonly theme = inject(Theme);
+  readonly page = inject(PageTitle);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
 
@@ -88,76 +135,52 @@ export class Shell {
   readonly searchLoading = signal(false);
   readonly searchError = signal('');
   readonly results = signal<SearchResults>(EMPTY_RESULTS);
-  readonly showAll = () => true;
+  readonly isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  readonly hit = HIT;
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private searchGeneration = 0;
 
-  readonly nav = computed(() =>
-    (
-      [
-        { to: '/', label: 'Overview', icon: 'lucideHouse', exact: true, permission: 'view_index', group: 'Workspace' },
-        { to: '/subnets', label: 'Subnets', icon: 'lucideNetwork', exact: false, permission: 'view_subnet', group: 'Inventory' },
-        { to: '/devices', label: 'Devices', icon: 'lucideServer', exact: false, permission: 'view_devices', group: 'Inventory' },
-        { to: '/racks', label: 'Racks', icon: 'lucideLayers', exact: false, permission: 'view_racks', group: 'Inventory' },
-        { to: '/tags', label: 'Tags', icon: 'lucideTag', exact: true, permission: 'view_tags', group: 'Inventory' },
-        { to: '/audit', label: 'Audit', icon: 'lucideFileText', exact: true, permission: 'view_audit', group: 'Admin' },
-        { to: '/users', label: 'Users', icon: 'lucideUsers', exact: true, permission: 'view_users', group: 'Admin' },
-        {
-          to: '/settings',
-          label: 'Settings',
-          icon: 'lucideSlidersHorizontal',
-          exact: true,
-          permission: 'view_settings',
-          group: 'Admin',
-        },
-        {
-          to: '/custom-fields',
-          label: 'Fields',
-          icon: 'lucideLayers',
-          exact: true,
-          permission: 'view_custom_fields',
-          group: 'Admin',
-        },
-        { to: '/account', label: 'Account', icon: 'lucideUser', exact: true, permission: null, group: 'Admin' },
-      ] satisfies NavItem[]
-    ).filter((item) => !item.permission || this.session.can(item.permission)),
+  /** Pages and actions match on their label; server search hits are always kept. */
+  readonly filter = (value: string, search: string) =>
+    value.startsWith(HIT) || value.toLowerCase().includes(search.trim().toLowerCase());
+
+  readonly nav = computed(() => NAV.filter((item) => !item.permission || this.session.can(item.permission)));
+
+  readonly groups = computed(() =>
+    (['Workspace', 'Inventory', 'Administration'] as const)
+      .map((label) => ({ label, items: this.nav().filter((item) => item.group === label) }))
+      .filter((group) => group.items.length > 0),
   );
 
-  readonly groups = computed(() => {
-    const order = ['Workspace', 'Inventory', 'Admin'] as const;
-    return order
-      .map((label) => ({ label, items: this.nav().filter((item) => item.group === label) }))
-      .filter((group) => group.items.length > 0);
-  });
+  readonly actions = computed<CommandAction[]>(() =>
+    (
+      [
+        { label: 'Add subnet', icon: 'lucidePlus', permission: 'add_subnet', run: () => this.go(['/subnets'], { new: 1 }) },
+        { label: 'Add device', icon: 'lucidePlus', permission: 'add_device', run: () => this.go(['/devices'], { new: 1 }) },
+        { label: 'Bulk create devices', icon: 'lucideListPlus', permission: 'add_device', run: () => this.go(['/devices'], { bulk: 1 }) },
+        { label: 'Add rack', icon: 'lucidePlus', permission: 'add_rack', run: () => this.go(['/racks'], { new: 1 }) },
+        { label: 'Add tag', icon: 'lucidePlus', permission: 'add_tag', run: () => this.go(['/tags'], { new: 1 }) },
+        { label: 'Add user', icon: 'lucidePlus', permission: 'manage_users', run: () => this.go(['/users'], { new: 1 }) },
+      ] satisfies CommandAction[]
+    ).filter((action) => this.session.can(action.permission)),
+  );
 
-  readonly crumb = computed(() => {
+  readonly section = computed(() => {
     const path = this.url().split('?')[0].split('#')[0];
-    const match = this.nav().find((item) => (item.exact ? path === item.to : path === item.to || path.startsWith(`${item.to}/`)));
-    return match?.label ?? 'Overview';
+    if (path === '/account') return { label: 'Account', to: '/account' };
+    const match = NAV.find((item) => (item.exact ? path === item.to : path === item.to || path.startsWith(`${item.to}/`)));
+    return match ? { label: match.label, to: match.to } : { label: 'Overview', to: '/' };
   });
 
-  readonly initials = computed(() => {
-    const name = this.session.user()?.name?.trim() || this.session.user()?.email || 'IP';
-    const parts = name.split(/\s+/).filter(Boolean);
-    const letters = parts.length > 1 ? `${parts[0][0]}${parts[1][0]}` : name.slice(0, 2);
-    return letters.toUpperCase();
-  });
+  readonly initials = computed(() => initials(this.session.user()?.name || this.session.user()?.email));
 
   readonly hasResults = computed(() => {
-    const results = this.results();
-    return (
-      results.devices.length +
-        results.subnets.length +
-        results.ips.length +
-        results.racks.length +
-        results.tags.length +
-        results.sites.length >
-      0
-    );
+    const r = this.results();
+    return r.devices.length + r.subnets.length + r.ips.length + r.racks.length + r.tags.length + r.sites.length > 0;
   });
 
   constructor() {
-    document.addEventListener('keydown', this.onKeydown);
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -180,38 +203,49 @@ export class Shell {
   queueSearch(query: string): void {
     this.searchQuery.set(query);
     if (this.searchTimer) clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.runSearch(), 250);
+    this.searchTimer = setTimeout(() => void this.runSearch(), 200);
   }
 
-  async go(commands: unknown[]): Promise<void> {
+  async go(commands: unknown[], queryParams?: Record<string, unknown>): Promise<void> {
     this.searchOpen.set(false);
-    await this.router.navigate(commands);
+    await this.router.navigate(commands, { queryParams });
+  }
+
+  toggleTheme(): void {
+    this.searchOpen.set(false);
+    this.theme.toggle();
   }
 
   async logout(): Promise<void> {
+    this.searchOpen.set(false);
     await this.session.logout();
     await this.router.navigate(['/login']);
   }
 
-  private readonly onKeydown = (event: KeyboardEvent) => {
+  onKeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
     const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable;
-    if (event.key === '/' && !typing) {
+    const modK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+    if (modK || (event.key === '/' && !typing)) {
       event.preventDefault();
-      this.openSearch();
+      if (this.searchOpen()) this.searchOpen.set(false);
+      else this.openSearch();
     }
-  };
+  }
 
   private async runSearch(): Promise<void> {
     const query = this.searchQuery().trim();
-    if (!query) {
+    const generation = ++this.searchGeneration;
+    if (query.length < 2) {
       this.results.set(EMPTY_RESULTS);
+      this.searchLoading.set(false);
       return;
     }
     this.searchLoading.set(true);
     this.searchError.set('');
     try {
       const data = await this.api.search(query);
+      if (generation !== this.searchGeneration) return;
       this.results.set({
         subnets: data.subnets ?? [],
         ips: data.ips ?? [],
@@ -221,9 +255,9 @@ export class Shell {
         sites: data.sites ?? [],
       });
     } catch (err) {
-      this.searchError.set(errorMessage(err));
+      if (generation === this.searchGeneration) this.searchError.set(errorMessage(err));
     } finally {
-      this.searchLoading.set(false);
+      if (generation === this.searchGeneration) this.searchLoading.set(false);
     }
   }
 }

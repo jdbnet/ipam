@@ -1,33 +1,84 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideDownload,
+  lucideExternalLink,
+  lucideHistory,
+  lucideLink,
+  lucideMapPin,
+  lucideNetwork,
+  lucidePencil,
+  lucideServer,
+  lucideStickyNote,
+  lucideWifi,
+} from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
+import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
+import { HlmTabsImports } from '@spartan-ng/helm/tabs';
+import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
+import { NgScrollbarModule } from 'ngx-scrollbar';
 import { Api, errorMessage } from '../../core/api';
-import type { Subnet, SubnetIp } from '../../core/models';
+import { formatLocalTime } from '../../core/datetime';
+import type { DhcpPool, Subnet, SubnetIp } from '../../core/models';
+import { PageTitle } from '../../core/page';
 import { Session } from '../../core/session';
-import { NoteField, RowActions, TableLabel, TableLink, TableText } from '../../shared/data-table/cells';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
 import { FieldValues } from '../../shared/field-values';
+import { CellLink, Count, Empty, Meter, RowMenu, type RowAction, Search, StatCard, Status, usageTone } from '../../shared/kit';
+import { HostnameCell } from './hostname-cell';
 
-const ipColumnHelper = createColumnHelper<DataTableFeatures, SubnetIp>();
+type AddressFilter = 'all' | 'used' | 'free' | 'dhcp';
+type HistoryItem = { timestamp?: string; action?: string; details?: string };
+
+const col = createColumnHelper<DataTableFeatures, SubnetIp>();
+const isDhcp = (ip: SubnetIp) => (ip.hostname ?? '').toLowerCase() === 'dhcp';
+const isUsed = (ip: SubnetIp) => !!ip.hostname || !!ip.device_id;
 
 @Component({
   selector: 'app-subnet-detail',
   imports: [
-    RouterLink,
+    NgIcon,
+    NgScrollbarModule,
+    HlmBadgeImports,
     HlmButtonImports,
-    HlmCardImports,
     HlmDialogImports,
     HlmFieldImports,
     HlmInputImports,
+    HlmScrollAreaImports,
+    HlmSkeletonImports,
+    HlmTabsImports,
+    HlmTextareaImports,
+    Count,
     DataTable,
+    Empty,
     FieldValues,
+    Meter,
+    Search,
+    StatCard,
+    Status,
+  ],
+  providers: [
+    provideIcons({
+      lucideDownload,
+      lucideNetwork,
+      lucidePencil,
+      lucideMapPin,
+      lucideServer,
+      lucideWifi,
+      lucideHistory,
+      lucideStickyNote,
+      lucideExternalLink,
+      lucideLink,
+    }),
   ],
   templateUrl: './subnet-detail.html',
 })
@@ -35,77 +86,105 @@ export class SubnetDetail {
   readonly session = inject(Session);
   private readonly api = inject(Api);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly title = inject(PageTitle);
 
   readonly loading = signal(true);
   readonly error = signal('');
   readonly subnet = signal<Subnet | null>(null);
-  readonly notes = signal<Record<number, string>>({});
+  readonly pool = signal<DhcpPool | null>(null);
+  readonly filter = signal<AddressFilter>('all');
+  readonly query = signal('');
+
   readonly dhcpOpen = signal(false);
   readonly dhcp = signal({ start_ip: '', end_ip: '', excluded_ips: '' });
   readonly dhcpError = signal('');
+  readonly dhcpSaving = signal(false);
+
+  readonly noteOpen = signal(false);
+  readonly noteIp = signal<SubnetIp | null>(null);
+  readonly noteText = signal('');
+  readonly noteSaving = signal(false);
+
   readonly historyOpen = signal(false);
   readonly historyIp = signal('');
-  readonly history = signal<{ timestamp?: string; action?: string; details?: string }[]>([]);
+  readonly historyLoading = signal(false);
+  readonly history = signal<HistoryItem[]>([]);
+  readonly formatTime = formatLocalTime;
 
   readonly addresses = computed(() => this.subnet()?.ip_addresses ?? []);
 
+  readonly counts = computed(() => {
+    const all = this.addresses();
+    const used = all.filter(isUsed).length;
+    return {
+      all: all.length,
+      used,
+      free: all.length - used,
+      dhcp: all.filter(isDhcp).length,
+      devices: all.filter((ip) => !!ip.device_id).length,
+      percent: all.length ? Math.round((used / all.length) * 1000) / 10 : 0,
+    };
+  });
+
+  readonly rows = computed(() => {
+    const filter = this.filter();
+    const term = this.query().trim().toLowerCase();
+    return this.addresses().filter((ip) => {
+      if (filter === 'used' && !isUsed(ip)) return false;
+      if (filter === 'free' && isUsed(ip)) return false;
+      if (filter === 'dhcp' && !isDhcp(ip)) return false;
+      if (!term) return true;
+      return [ip.ip, ip.hostname, ip.device_name, ip.notes].some((value) => (value ?? '').toLowerCase().includes(term));
+    });
+  });
+
+  readonly tone = computed(() => usageTone(this.counts().percent));
+
   readonly columns = computed(() => {
-    const notes = this.notes();
-    return ipColumnHelper.columns([
-      ipColumnHelper.accessor('ip', {
+    this.session.permissions();
+    return col.columns([
+      col.accessor('ip', {
         header: 'Address',
         sortFn: 'alphanumeric',
-        cell: ({ getValue }) => flexRenderComponent(TableText, { inputs: { text: getValue(), mono: true } }),
+        meta: { className: 'font-mono w-40' },
       }),
-      ipColumnHelper.accessor('hostname', {
+      col.accessor((row) => row.hostname ?? '', {
+        id: 'hostname',
         header: 'Hostname',
         sortFn: 'alphanumeric',
-        cell: ({ row }) =>
-          flexRenderComponent(TableLabel, {
-            inputs: {
-              text: this.isDhcp(row.original.hostname) ? '' : (row.original.hostname ?? ''),
-              badge: this.isDhcp(row.original.hostname) ? 'DHCP' : '',
-            },
-          }),
+        cell: ({ row }) => flexRenderComponent(HostnameCell, { inputs: { hostname: row.original.hostname ?? '' } }),
       }),
-      ipColumnHelper.accessor('device_name', {
+      col.accessor((row) => row.device_name ?? '', {
+        id: 'device',
         header: 'Device',
         sortFn: 'alphanumeric',
         cell: ({ row }) =>
           row.original.device_id
-            ? flexRenderComponent(TableLink, {
-                inputs: { link: ['/devices', row.original.device_id], label: row.original.device_name ?? '' },
+            ? flexRenderComponent(CellLink, {
+                inputs: { link: ['/devices', row.original.device_id], label: row.original.device_name ?? 'Device' },
               })
             : '',
       }),
-      ipColumnHelper.display({
+      col.accessor((row) => row.notes ?? '', {
         id: 'notes',
         header: 'Notes',
-        enableSorting: false,
-        cell: ({ row }) =>
-          flexRenderComponent(NoteField, {
-            inputs: {
-              id: row.original.id,
-              address: row.original.ip,
-              value: notes[row.original.id] ?? '',
-              edit: (id: number, value: string) => this.setNote(id, value),
-              save: (id: number) => void this.saveNotes(id),
-            },
-          }),
+        sortFn: 'text',
+        meta: { className: 'text-subtle max-w-80 truncate' },
       }),
-      ipColumnHelper.display({
-        id: 'history',
-        header: 'History',
+      col.display({
+        id: 'actions',
+        header: '',
         enableSorting: false,
+        meta: { className: 'w-12' },
         cell: ({ row }) =>
-          flexRenderComponent(RowActions, {
-            inputs: { actions: [{ label: 'History', variant: 'ghost' as const, run: () => void this.openHistory(row.original.ip) }] },
-          }),
+          flexRenderComponent(RowMenu, { inputs: { actions: this.actionsFor(row.original), label: row.original.ip } }),
       }),
     ]);
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.title.detail.set(''));
     void this.load();
   }
 
@@ -114,39 +193,48 @@ export class SubnetDetail {
     return subnet ? this.api.subnetExportUrl(subnet.id) : '';
   }
 
-  isDhcp(hostname?: string): boolean {
-    return (hostname ?? '').toLowerCase() === 'dhcp';
+  editSubnet(): void {
+    const subnet = this.subnet();
+    if (subnet) void this.router.navigate(['/subnets'], { queryParams: { site: subnet.site || null, edit: subnet.id } });
   }
 
-  setNote(ipId: number, value: string): void {
-    this.notes.update((current) => ({ ...current, [ipId]: value }));
+  openNote(ip: SubnetIp): void {
+    this.noteIp.set(ip);
+    this.noteText.set(ip.notes ?? '');
+    this.noteOpen.set(true);
   }
 
-  async saveNotes(ipId: number): Promise<void> {
+  async saveNote(event: Event): Promise<void> {
+    event.preventDefault();
+    const ip = this.noteIp();
+    if (!ip) return;
+    this.noteSaving.set(true);
     try {
-      await this.api.patchIpNotes(ipId, this.notes()[ipId] ?? '');
-      toast.success('Notes saved');
+      const notes = this.noteText().trim();
+      await this.api.patchIpNotes(ip.id, notes);
+      this.subnet.update((subnet) =>
+        subnet
+          ? { ...subnet, ip_addresses: (subnet.ip_addresses ?? []).map((item) => (item.id === ip.id ? { ...item, notes } : item)) }
+          : subnet,
+      );
+      this.noteOpen.set(false);
+      toast.success(`Note saved for ${ip.ip}`);
     } catch (err) {
-      this.error.set(errorMessage(err));
+      toast.error(errorMessage(err));
+    } finally {
+      this.noteSaving.set(false);
     }
   }
 
   async openDhcp(): Promise<void> {
-    const subnet = this.subnet();
-    if (!subnet) return;
+    const pool = this.pool();
+    this.dhcp.set({ start_ip: pool?.start_ip ?? '', end_ip: pool?.end_ip ?? '', excluded_ips: pool?.excluded_ips ?? '' });
     this.dhcpError.set('');
     this.dhcpOpen.set(true);
-    try {
-      const data = await this.api.getDhcp(subnet.id);
-      const pool = data.pools?.[0];
-      this.dhcp.set({
-        start_ip: pool?.start_ip ?? '',
-        end_ip: pool?.end_ip ?? '',
-        excluded_ips: pool?.excluded_ips ?? '',
-      });
-    } catch (err) {
-      this.dhcpError.set(errorMessage(err));
-    }
+  }
+
+  patchDhcp(partial: Partial<{ start_ip: string; end_ip: string; excluded_ips: string }>): void {
+    this.dhcp.update((current) => ({ ...current, ...partial }));
   }
 
   async saveDhcp(event: Event): Promise<void> {
@@ -154,6 +242,7 @@ export class SubnetDetail {
     const subnet = this.subnet();
     if (!subnet) return;
     this.dhcpError.set('');
+    this.dhcpSaving.set(true);
     try {
       await this.api.setDhcp(subnet.id, this.dhcp());
       this.dhcpOpen.set(false);
@@ -161,18 +250,39 @@ export class SubnetDetail {
       await this.load();
     } catch (err) {
       this.dhcpError.set(errorMessage(err));
+    } finally {
+      this.dhcpSaving.set(false);
     }
   }
 
   async openHistory(ip: string): Promise<void> {
     this.historyIp.set(ip);
+    this.history.set([]);
+    this.historyLoading.set(true);
     this.historyOpen.set(true);
     try {
       this.history.set(await this.api.ipHistory(ip));
     } catch (err) {
-      this.history.set([]);
-      this.error.set(errorMessage(err));
+      toast.error(errorMessage(err));
+    } finally {
+      this.historyLoading.set(false);
     }
+  }
+
+  private actionsFor(ip: SubnetIp): RowAction[] {
+    const actions: RowAction[] = [];
+    if (this.session.can('edit_subnet')) {
+      actions.push({ label: ip.notes ? 'Edit note' : 'Add note', icon: 'lucideStickyNote', run: () => this.openNote(ip) });
+    }
+    actions.push({ label: 'History', icon: 'lucideHistory', run: () => void this.openHistory(ip.ip) });
+    if (ip.device_id) {
+      actions.push({
+        label: 'Open device',
+        icon: 'lucideExternalLink',
+        run: () => void this.router.navigate(['/devices', ip.device_id]),
+      });
+    }
+    return actions;
   }
 
   private async load(): Promise<void> {
@@ -180,9 +290,12 @@ export class SubnetDetail {
     try {
       const subnet = await this.api.subnet(id);
       this.subnet.set(subnet);
-      const notes: Record<number, string> = {};
-      for (const ip of subnet.ip_addresses ?? []) notes[ip.id] = ip.notes ?? '';
-      this.notes.set(notes);
+      this.title.detail.set(subnet.name);
+      this.error.set('');
+      if (this.session.can('view_dhcp') || this.session.can('configure_dhcp')) {
+        const data = await this.api.getDhcp(id).catch(() => null);
+        this.pool.set(data?.pools?.[0] ?? null);
+      }
     } catch (err) {
       this.error.set(errorMessage(err));
     } finally {

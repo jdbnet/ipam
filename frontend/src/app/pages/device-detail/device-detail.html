@@ -1,126 +1,275 @@
 @if (loading()) {
-  <p class="text-muted-foreground text-sm">Loading</p>
+  <p class="text-muted-foreground text-sm">Loading…</p>
 } @else if (error() && !device()) {
-  <p class="text-destructive text-sm">{{ error() }}</p>
+  <app-empty icon="lucideServer" title="Couldn't load this device" [text]="error()">
+    <a hlmBtn variant="outline" size="sm" routerLink="/devices">Back to devices</a>
+  </app-empty>
 } @else if (device(); as device) {
-  <div class="grid gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <a routerLink="/devices" class="text-muted-foreground text-sm underline-offset-4 hover:underline">Devices</a>
-        <h1 class="text-base font-medium tracking-tight">{{ device.name }}</h1>
+  <!-- Identity -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="flex min-w-0 items-start gap-3">
+      <span class="bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center rounded-lg" aria-hidden="true">
+        <ng-icon name="lucideServer" class="text-lg" />
+      </span>
+      <div class="grid min-w-0 gap-1">
+        <h2 class="truncate text-xl font-semibold tracking-tight">{{ device.name }}</h2>
+        <p class="text-muted-foreground text-sm">{{ device.description || 'No description' }}</p>
+        @if (device.tags?.length) {
+          <div class="flex flex-wrap gap-1 pt-1">
+            @for (tag of device.tags; track tag.id) {
+              <app-tag-chip [name]="tag.name" [color]="tag.color" />
+            }
+          </div>
+        }
       </div>
+    </div>
+    <div class="flex items-center gap-2">
+      @if (session.can('add_device_ip')) {
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="openAssign()">
+          <ng-icon name="lucidePlus" />
+          Assign address
+        </button>
+      }
       @if (session.can('delete_device')) {
-        <button hlmBtn variant="destructive" type="button" (click)="deleteOpen.set(true)">Delete</button>
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="deleteOpen.set(true)">
+          <ng-icon name="lucideTrash2" class="text-destructive" />
+          Delete
+        </button>
       }
     </div>
+  </div>
 
-    @if (error()) {
-      <p class="text-destructive text-sm">{{ error() }}</p>
-    }
-
-    <form hlmCard class="grid gap-4 p-6" (submit)="save($event)">
-      <div hlmField>
-        <label hlmFieldLabel for="edit-name">Name</label>
-        <input hlmInput id="edit-name" name="name" required [disabled]="!session.can('edit_device')" [value]="name()" (input)="name.set($any($event.target).value)" />
-      </div>
-      <div hlmField>
-        <label hlmFieldLabel for="edit-desc">Description</label>
-        <textarea hlmTextarea id="edit-desc" name="description" rows="3" [disabled]="!session.can('edit_device')" [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
-      </div>
-      @if (session.can('edit_device')) {
-        <button hlmBtn type="submit">Save</button>
-      }
-    </form>
-
-    <section class="grid gap-3">
-      <h2 class="text-lg font-semibold">Tags</h2>
-      <div class="flex flex-wrap gap-2">
-        @for (tag of device.tags ?? []; track tag.id) {
-          <span hlmBadge variant="secondary">
-            {{ tag.name }}
-            @if (session.can('remove_device_tag')) {
-              <button type="button" class="ms-1" [attr.aria-label]="'Remove ' + tag.name" (click)="removeTag(tag.id)">×</button>
-            }
-          </span>
-        }
-      </div>
-      @if (session.can('assign_device_tag')) {
-        <div hlmField class="max-w-xs">
-          <label hlmFieldLabel for="add-tag">Add tag</label>
-          <select hlmInput id="add-tag" (change)="assignTag($any($event.target).value); $any($event.target).value = ''">
-            <option value="">Choose</option>
-            @for (tag of tags(); track tag.id) {
-              <option [value]="tag.id">{{ tag.name }}</option>
-            }
-          </select>
-        </div>
-      }
-    </section>
-
-    <section class="grid gap-3">
-      <div class="flex items-center justify-between gap-3">
-        <h2 id="device-ips" class="text-lg font-semibold">Addresses</h2>
-        @if (session.can('add_device_ip')) {
-          <button hlmBtn variant="outline" type="button" (click)="assignOpen.set(true)">Assign</button>
-        }
-      </div>
-      <app-data-table
-        [columns]="addressColumns()"
-        [data]="addresses()"
-        [caption]="'Addresses on ' + device.name"
-        label="Addresses"
-      />
-    </section>
-
-    <section class="grid gap-2">
-      <h2 class="text-lg font-semibold">Address history</h2>
-      @if (!history().length) {
-        <p class="text-muted-foreground text-sm">No history.</p>
-      } @else {
-        <ul class="grid gap-1 text-sm">
-          @for (item of history(); track $index) {
-            <li>{{ formatTime(item.timestamp) }} {{ item.action }} {{ item.ip }}</li>
-          }
-        </ul>
-      }
-    </section>
-
-    <app-field-values
-      entityType="device"
-      [entityId]="device.id"
-      [values]="device.custom_fields ?? {}"
-      [canEdit]="session.can('edit_device')"
+  <!-- KPIs -->
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <app-stat-card
+      label="Addresses"
+      icon="lucideMapPin"
+      [value]="addresses().length"
+      [headline]="addresses()[0]?.ip ?? 'No address assigned'"
+      [detail]="addresses().length > 1 ? 'and ' + (addresses().length - 1) + ' more' : 'Primary address'"
+    />
+    <app-stat-card
+      label="Subnets"
+      icon="lucideNetwork"
+      [value]="subnetCount()"
+      [headline]="sites().length ? sites().join(', ') : 'Not on any subnet'"
+      [detail]="sites().length === 1 ? 'One site' : sites().length + ' sites'"
+    />
+    <app-stat-card
+      label="Tags"
+      icon="lucideTag"
+      [value]="device.tags?.length ?? 0"
+      [headline]="device.tags?.length ? device.tags![0].name + (device.tags!.length > 1 ? ' +' + (device.tags!.length - 1) : '') : 'Untagged'"
+      [detail]="unusedTags().length + ' more tags available'"
+    />
+    <app-stat-card
+      label="Last address change"
+      icon="lucideClock"
+      [value]="lastChangeAgo()"
+      [headline]="lastChange() ? (lastChange()!.action ?? 'Changed') + ' ' + (lastChange()!.ip ?? '') : 'No changes recorded'"
+      [detail]="lastChange() ? formatTime(lastChange()!.timestamp) : 'History appears as addresses change'"
     />
   </div>
 
+  <div class="grid gap-4 md:gap-6 xl:grid-cols-3">
+    <div class="grid content-start gap-4 md:gap-6 xl:col-span-2">
+      <!-- Addresses -->
+      <section hlmCard>
+        <div hlmCardHeader>
+          <h3 hlmCardTitle>Addresses</h3>
+          <p hlmCardDescription>IP addresses assigned to this device.</p>
+          @if (session.can('add_device_ip')) {
+            <div hlmCardAction>
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="openAssign()">
+                <ng-icon name="lucidePlus" />
+                Assign
+              </button>
+            </div>
+          }
+        </div>
+        <div hlmCardContent>
+          <app-data-table
+            [columns]="columns()"
+            [data]="addresses()"
+            [label]="'Addresses on ' + device.name"
+            [pageSize]="0"
+            emptyIcon="lucideMapPin"
+            emptyTitle="No addresses"
+            emptyText="Assign a free address from one of your subnets."
+          />
+        </div>
+      </section>
+
+      <!-- Custom fields -->
+      <app-field-values
+        entityType="device"
+        [entityId]="device.id"
+        [values]="device.custom_fields ?? {}"
+        [canEdit]="session.can('edit_device')"
+      />
+    </div>
+
+    <div class="grid content-start gap-4 md:gap-6">
+      <!-- Details -->
+      <form hlmCard (submit)="save($event)">
+        <div hlmCardHeader>
+          <h3 hlmCardTitle>Details</h3>
+          <p hlmCardDescription>Name and description.</p>
+        </div>
+        <div hlmCardContent class="grid gap-4">
+          <div hlmField>
+            <label hlmFieldLabel for="edit-name">Name</label>
+            <input
+              hlmInput
+              id="edit-name"
+              name="name"
+              required
+              autocomplete="off"
+              [disabled]="!session.can('edit_device')"
+              [value]="name()"
+              (input)="name.set($any($event.target).value)"
+            />
+          </div>
+          <div hlmField>
+            <label hlmFieldLabel for="edit-desc">Description</label>
+            <textarea
+              hlmTextarea
+              id="edit-desc"
+              name="description"
+              rows="3"
+              [disabled]="!session.can('edit_device')"
+              [value]="description()"
+              (input)="description.set($any($event.target).value)"
+            ></textarea>
+          </div>
+        </div>
+        @if (session.can('edit_device')) {
+          <div hlmCardFooter class="justify-end gap-2">
+            <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="!dirty()" (click)="resetForm()">Reset</button>
+            <button hlmBtn size="sm" type="submit" [disabled]="!dirty() || saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+          </div>
+        }
+      </form>
+
+      <!-- Tags -->
+      <section hlmCard>
+        <div hlmCardHeader>
+          <h3 hlmCardTitle>Tags</h3>
+          <p hlmCardDescription>Labels used to group and filter devices.</p>
+        </div>
+        <div hlmCardContent class="grid gap-3">
+          <div class="flex flex-wrap gap-1.5">
+            @for (tag of device.tags ?? []; track tag.id) {
+              <app-tag-chip
+                [name]="tag.name"
+                [color]="tag.color"
+                [removable]="session.can('remove_device_tag')"
+                (remove)="removeTag(tag)"
+              />
+            } @empty {
+              <p class="text-subtle text-sm">No tags yet.</p>
+            }
+          </div>
+          @if (session.can('assign_device_tag') && unusedTags().length) {
+            <div hlmField>
+              <label hlmFieldLabel for="add-tag" class="sr-only">Add a tag</label>
+              <hlm-select [value]="addTagValue()" (valueChange)="assignTag($any($event) ?? null)" [itemToString]="tagName">
+                <hlm-select-trigger buttonId="add-tag" size="sm" class="w-full">
+                  <hlm-select-value placeholder="Add a tag…" />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  <hlm-select-group>
+                    @for (tag of unusedTags(); track tag.id) {
+                      <hlm-select-item [value]="tag.id">{{ tag.name }}</hlm-select-item>
+                    }
+                  </hlm-select-group>
+                </hlm-select-content>
+              </hlm-select>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- History -->
+      <section hlmCard>
+        <div hlmCardHeader>
+          <h3 hlmCardTitle>Address history</h3>
+          <p hlmCardDescription>Newest first.</p>
+        </div>
+        <div hlmCardContent>
+          @if (sortedHistory().length) {
+            <ol class="grid gap-3">
+              @for (item of sortedHistory(); track $index) {
+                <li class="flex items-start gap-3 text-sm">
+                  <span class="bg-muted text-muted-foreground mt-0.5 grid size-6 shrink-0 place-items-center rounded-full" aria-hidden="true">
+                    <ng-icon name="lucideHistory" class="text-xs" />
+                  </span>
+                  <span class="grid min-w-0 flex-1 gap-0.5">
+                    <span>
+                      <span class="capitalize">{{ item.action || 'Changed' }}</span>
+                      <span class="font-mono"> {{ item.ip }}</span>
+                      @if (item.hostname) {
+                        <span class="text-muted-foreground"> · {{ item.hostname }}</span>
+                      }
+                    </span>
+                    <span class="text-subtle text-xs">{{ formatTime(item.timestamp) }}</span>
+                  </span>
+                </li>
+              }
+            </ol>
+          } @else {
+            <app-empty icon="lucideHistory" title="No history" text="Assignments and releases will show here." />
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+
   <hlm-dialog [state]="assignOpen() ? 'open' : 'closed'" (stateChanged)="assignOpen.set($event === 'open')">
-    <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-content class="sm:max-w-md" *hlmDialogPortal>
       <hlm-dialog-header>
         <h2 hlmDialogTitle>Assign address</h2>
-        <p hlmDialogDescription>Choose a free address from a subnet.</p>
+        <p hlmDialogDescription>Choose a free address from a subnet for {{ device.name }}.</p>
       </hlm-dialog-header>
       <form class="grid gap-4" (submit)="assignAddress($event)">
         <div hlmField>
           <label hlmFieldLabel for="assign-subnet">Subnet</label>
-          <select hlmInput id="assign-subnet" (change)="onSubnetChange($any($event.target).value)">
-            <option value="">Choose</option>
-            @for (subnet of subnets(); track subnet.id) {
-              <option [value]="subnet.id">{{ subnet.name }}</option>
-            }
-          </select>
+          <hlm-select [value]="subnetId()" (valueChange)="onSubnetChange($any($event) ?? null)" [itemToString]="subnetName">
+            <hlm-select-trigger buttonId="assign-subnet" class="w-full">
+              <hlm-select-value placeholder="Choose a subnet" />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal class="max-h-72">
+              <hlm-select-group>
+                @for (subnet of subnets(); track subnet.id) {
+                  <hlm-select-item [value]="subnet.id">
+                    {{ subnet.name }} <span class="text-muted-foreground font-mono text-xs">{{ subnet.cidr }}</span>
+                  </hlm-select-item>
+                }
+              </hlm-select-group>
+            </hlm-select-content>
+          </hlm-select>
         </div>
         <div hlmField>
           <label hlmFieldLabel for="assign-ip">Address</label>
-          <select hlmInput id="assign-ip" [value]="ipId()" (change)="ipId.set($any($event.target).value)">
-            <option value="">Choose</option>
-            @for (ip of available(); track ip.id) {
-              <option [value]="ip.id">{{ ip.ip }}</option>
-            }
-          </select>
+          <hlm-select [value]="ipId()" (valueChange)="ipId.set($any($event) ?? null)" [itemToString]="ipText" [disabled]="!subnetId()">
+            <hlm-select-trigger buttonId="assign-ip" class="w-full font-mono">
+              <hlm-select-value [placeholder]="subnetId() ? (available().length ? 'Choose an address' : 'Subnet is full') : 'Pick a subnet first'" />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal class="max-h-72">
+              <hlm-select-group>
+                @for (ip of available(); track ip.id) {
+                  <hlm-select-item [value]="ip.id"><span class="font-mono">{{ ip.ip }}</span></hlm-select-item>
+                }
+              </hlm-select-group>
+            </hlm-select-content>
+          </hlm-select>
+          @if (subnetId()) {
+            <p hlmFieldDescription>{{ available().length }} free {{ available().length === 1 ? 'address' : 'addresses' }}.</p>
+          }
         </div>
         <hlm-dialog-footer>
           <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-          <button hlmBtn type="submit">Assign</button>
+          <button hlmBtn type="submit" [disabled]="!ipId()">Assign</button>
         </hlm-dialog-footer>
       </form>
     </hlm-dialog-content>
@@ -130,7 +279,7 @@
     [open]="deleteOpen()"
     (openChange)="deleteOpen.set($event)"
     title="Delete device"
-    [description]="'Delete ' + device.name + '.'"
+    [description]="'Delete ' + device.name + '? Its addresses are released and it is removed from any rack.'"
     (confirmed)="confirmDelete()"
   />
 }

@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	DefaultLogo   = "https://assets.jdbnet.co.uk/projects/ipam.png"
+	DefaultLogo   = "static/dist/favicon.svg"
 	DefaultAccent = "#1ebe8a"
 )
 
