@@ -138,32 +138,61 @@
 </hlm-dialog>
 
 <hlm-dialog [state]="bulkOpen() ? 'open' : 'closed'" (stateChanged)="bulkOpen.set($event === 'open')">
-  <hlm-dialog-content class="sm:max-w-md" *hlmDialogPortal>
+  <hlm-dialog-content class="sm:max-w-lg" *hlmDialogPortal>
     <hlm-dialog-header>
       <h2 hlmDialogTitle>Bulk create devices</h2>
-      <p hlmDialogDescription>One device name per line. Blank lines are skipped.</p>
+      <p hlmDialogDescription>
+        One row per device. An address is optional. Tab from the last address to add the next device. Paste a list of names into a name box to fill several rows.
+      </p>
     </hlm-dialog-header>
     <form class="grid gap-4" (submit)="bulkCreate($event)">
-      <div hlmField>
-        <label hlmFieldLabel for="bulk-names">Names</label>
-        <textarea
-          hlmTextarea
-          id="bulk-names"
-          name="names"
-          rows="8"
-          class="font-mono"
-          placeholder="web-01&#10;web-02&#10;db-01"
-          [value]="bulkNames()"
-          (input)="bulkNames.set($any($event.target).value)"
-        ></textarea>
-        <p hlmFieldDescription>{{ bulkCount() }} {{ bulkCount() === 1 ? 'device' : 'devices' }} will be created.</p>
+      <div class="grid max-h-80 gap-2 overflow-y-auto">
+        <div class="text-muted-foreground grid grid-cols-[1fr_1fr_1.25rem] gap-2 px-0.5 text-xs font-medium">
+          <span>Name</span>
+          <span>Address</span>
+          <span class="sr-only">Free</span>
+        </div>
+        @for (row of bulkRows(); track row.key; let i = $index) {
+          <div class="grid grid-cols-[1fr_1fr_1.25rem] items-center gap-2">
+            <input
+              hlmInput
+              [id]="'bulk-name-' + row.key"
+              autocomplete="off"
+              placeholder="web-01"
+              [value]="row.name"
+              (input)="setBulkName(row.key, $any($event.target).value)"
+            />
+            <input
+              hlmInput
+              [id]="'bulk-ip-' + row.key"
+              class="font-mono"
+              autocomplete="off"
+              placeholder="Optional"
+              [value]="row.ip"
+              (input)="setBulkIp(row.key, $any($event.target).value)"
+              (keydown)="onBulkTab($event, i)"
+            />
+            @switch (ipMark(row)) {
+              @case ('free') {
+                <ng-icon name="lucideCheck" class="text-success" aria-label="Address is free" />
+              }
+              @case ('taken') {
+                <ng-icon name="lucideX" class="text-destructive" aria-label="Address is not free" />
+              }
+              @default {
+                <span></span>
+              }
+            }
+          </div>
+        }
       </div>
+      <p class="text-muted-foreground text-sm">{{ bulkCount() }} {{ bulkCount() === 1 ? 'device' : 'devices' }} will be created.</p>
       @if (formError()) {
         <p hlmFieldError>{{ formError() }}</p>
       }
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-        <button hlmBtn type="submit" [disabled]="saving() || !bulkCount()">
+        <button hlmBtn type="submit" [disabled]="saving() || !bulkReady()">
           Create {{ bulkCount() || '' }} {{ bulkCount() === 1 ? 'device' : 'devices' }}
         </button>
       </hlm-dialog-footer>

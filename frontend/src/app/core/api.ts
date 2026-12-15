@@ -373,8 +373,12 @@ export class Api {
     return `/api/v3/audit/export${text ? `?${text}` : ''}`;
   }
 
-  bulkCreateDevices(names: string[]) {
-    return this.post('/api/v3/bulk/create-devices', { names });
+  ipAvailability(ip: string) {
+    return this.get<{ free: boolean; reason?: string }>('/api/v3/ips/availability', { ip });
+  }
+
+  bulkCreateDevices(devices: { name: string; ip?: string }[]) {
+    return this.post('/api/v3/bulk/create-devices', { devices });
   }
 
   bulkAssignTags(deviceIds: number[], tagId: number) {

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideExternalLink, lucideListPlus, lucidePlus, lucideServer, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
+import { lucideCheck, lucideExternalLink, lucideListPlus, lucidePlus, lucideServer, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -22,6 +22,13 @@ import { AddressesCell, SelectCell, SubnetCell, TagsCell } from './device-cells'
 
 const col = createColumnHelper<DataTableFeatures, Device>();
 
+interface BulkRow {
+  key: number;
+  name: string;
+  ip: string;
+  status: 'idle' | 'checking' | 'free' | 'taken';
+}
+
 @Component({
   selector: 'app-devices',
   imports: [
@@ -37,7 +44,7 @@ const col = createColumnHelper<DataTableFeatures, Device>();
     Confirm,
     Search,
   ],
-  providers: [provideIcons({ lucidePlus, lucideListPlus, lucideX, lucideServer, lucideExternalLink, lucideTag, lucideTrash2 })],
+  providers: [provideIcons({ lucidePlus, lucideListPlus, lucideCheck, lucideX, lucideServer, lucideExternalLink, lucideTag, lucideTrash2 })],
   host: { class: 'flex flex-col gap-4' },
   templateUrl: './devices.html',
 })
@@ -64,9 +71,12 @@ export class Devices {
   readonly subnetId = signal<number | null>(null);
   readonly ipId = signal<number | null>(null);
   readonly available = signal<{ id: number; ip: string }[]>([]);
-  readonly bulkNames = signal('');
+  readonly bulkRows = signal<BulkRow[]>([]);
   readonly formError = signal('');
   readonly saving = signal(false);
+  private nextBulkKey = 1;
+  private readonly ipTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private readonly ipChecks = new Map<number, number>();
 
   readonly tagTarget = signal<Device | null>(null);
   readonly tagTargetId = signal<number | null>(null);
@@ -80,7 +90,11 @@ export class Devices {
   };
   readonly ipText = (id: number | null) => this.available().find((ip) => ip.id === id)?.ip ?? '';
 
-  readonly bulkCount = computed(() => this.parseNames(this.bulkNames()).length);
+  readonly bulkCount = computed(() => this.bulkRows().filter((row) => row.name.trim()).length);
+  readonly bulkReady = computed(() => {
+    const rows = this.bulkRows().filter((row) => row.name.trim() || row.ip.trim());
+    return rows.length > 0 && rows.every((row) => row.name.trim() !== '' && this.ipMark(row) !== 'taken' && this.ipMark(row) !== 'checking');
+  });
 
   readonly visible = computed(() => {
     const q = this.query().trim().toLowerCase();
@@ -219,9 +233,64 @@ export class Devices {
   }
 
   openBulk(): void {
-    this.bulkNames.set('');
+    this.clearIpTimers();
+    this.bulkRows.set([this.blankRow()]);
     this.formError.set('');
     this.bulkOpen.set(true);
+  }
+
+  ipMark(row: BulkRow): 'none' | 'checking' | 'free' | 'taken' {
+    const ip = row.ip.trim();
+    if (!ip) return 'none';
+    if (this.bulkRows().filter((item) => item.ip.trim() === ip).length > 1) return 'taken';
+    return row.status === 'idle' ? 'checking' : row.status;
+  }
+
+  setBulkName(key: number, value: string): void {
+    if (!value.includes('\n')) {
+      this.bulkRows.update((rows) => rows.map((row) => (row.key === key ? { ...row, name: value } : row)));
+      return;
+    }
+    const lines = value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    this.bulkRows.update((rows) => {
+      const index = rows.findIndex((row) => row.key === key);
+      if (index < 0) return rows;
+      const next = [...rows];
+      next[index] = { ...next[index], name: lines[0] ?? '' };
+      next.splice(index + 1, 0, ...lines.slice(1).map((name) => ({ ...this.blankRow(), name })));
+      return next;
+    });
+  }
+
+  setBulkIp(key: number, ip: string): void {
+    const trimmed = ip.trim();
+    this.bulkRows.update((rows) =>
+      rows.map((row) => (row.key === key ? { ...row, ip, status: trimmed ? 'checking' : 'idle' } : row)),
+    );
+    const pending = this.ipTimers.get(key);
+    if (pending) clearTimeout(pending);
+    if (!trimmed) return;
+    const generation = (this.ipChecks.get(key) ?? 0) + 1;
+    this.ipChecks.set(key, generation);
+    this.ipTimers.set(
+      key,
+      setTimeout(() => void this.checkBulkIp(key, trimmed, generation), 250),
+    );
+  }
+
+  onBulkTab(event: KeyboardEvent, index: number): void {
+    if (event.key !== 'Tab' || event.shiftKey) return;
+    const rows = this.bulkRows();
+    if (index !== rows.length - 1) return;
+    const row = rows[index];
+    if (!row.name.trim() && !row.ip.trim()) return;
+    event.preventDefault();
+    const added = this.blankRow();
+    this.bulkRows.update((list) => [...list, added]);
+    setTimeout(() => document.getElementById(`bulk-name-${added.key}`)?.focus());
   }
 
   openTagFor(device: Device): void {
@@ -271,16 +340,17 @@ export class Devices {
 
   async bulkCreate(event: Event): Promise<void> {
     event.preventDefault();
-    const names = this.parseNames(this.bulkNames());
-    if (!names.length) {
-      this.formError.set('Enter one device name per line.');
-      return;
-    }
+    if (!this.bulkReady()) return;
+    const devices = this.bulkRows()
+      .filter((row) => row.name.trim())
+      .map((row) => ({ name: row.name.trim(), ip: row.ip.trim() || undefined }));
     this.saving.set(true);
+    this.formError.set('');
     try {
-      await this.api.bulkCreateDevices(names);
+      await this.api.bulkCreateDevices(devices);
+      this.clearIpTimers();
       this.bulkOpen.set(false);
-      toast.success(`${names.length} ${names.length === 1 ? 'device' : 'devices'} created`);
+      toast.success(`${devices.length} ${devices.length === 1 ? 'device' : 'devices'} created`);
       await this.reload();
     } catch (err) {
       this.formError.set(errorMessage(err));
@@ -334,11 +404,27 @@ export class Devices {
     }
   }
 
-  private parseNames(text: string): string[] {
-    return text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
+  private blankRow(): BulkRow {
+    return { key: this.nextBulkKey++, name: '', ip: '', status: 'idle' };
+  }
+
+  private clearIpTimers(): void {
+    for (const timer of this.ipTimers.values()) clearTimeout(timer);
+    this.ipTimers.clear();
+    this.ipChecks.clear();
+  }
+
+  private async checkBulkIp(key: number, ip: string, generation: number): Promise<void> {
+    let free = false;
+    try {
+      free = (await this.api.ipAvailability(ip)).free;
+    } catch {
+      free = false;
+    }
+    if (this.ipChecks.get(key) !== generation) return;
+    this.bulkRows.update((rows) =>
+      rows.map((row) => (row.key === key && row.ip.trim() === ip ? { ...row, status: free ? 'free' : 'taken' } : row)),
+    );
   }
 
   private async load(): Promise<void> {

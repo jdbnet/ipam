@@ -683,14 +683,23 @@
       },
       "BulkCreateDevices": {
         "type": "object",
-        "required": [
-          "names"
-        ],
         "properties": {
           "names": {
             "type": "array",
+            "description": "Legacy list of device names, used when devices is omitted.",
             "items": {
               "type": "string"
+            }
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name"],
+              "properties": {
+                "name": { "type": "string" },
+                "ip": { "type": "string", "description": "Optional free address to assign. Must be unassigned and outside any DHCP pool." }
+              }
             }
           }
         }
@@ -2624,6 +2633,26 @@
         "tags": [
           "Bulk"
         ]
+      }
+    },
+    "/ips/availability": {
+      "get": {
+        "summary": "Check whether an address can be assigned",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ free: boolean, reason?: string }"
+          }
+        },
+        "x-permission": "add_device or view_subnet",
+        "tags": ["Bulk"]
       }
     },
     "/bulk/create-devices": {

@@ -47,7 +47,8 @@ List endpoints return `{ "items": [...] }`. Exceptions:
 | API keys | `GET/POST /api-keys`, `PUT/DELETE /api-keys/{id}`, `POST /api-keys/{id}/regenerate` |
 | MCP | `POST /mcp` (JSON-RPC, permission `use_mcp`) |
 | Permissions | `GET /permissions` |
-| Bulk | `POST /bulk/assign-ips`, `/create-devices`, `/assign-tags`, `/export-subnets` |
+| Bulk | `POST /bulk/assign-ips`, `/create-devices` (`devices: [{ name, ip? }]`, or legacy `names`), `/assign-tags`, `/export-subnets` |
+| IP check | `GET /ips/availability?ip=` returns `{ free, reason? }` |
 
 ### Subnet IP helpers
 

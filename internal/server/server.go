@@ -173,6 +173,7 @@ func (s *Server) routes() http.Handler {
 	authn("GET /api/v3/search", "", s.search)
 	authn("POST /api/v3/bulk/assign-ips", "add_device_ip", s.bulkAssignIPs)
 	authn("POST /api/v3/bulk/create-devices", "add_device", s.bulkCreateDevices)
+	anyPerm("GET /api/v3/ips/availability", []string{"add_device", "view_subnet"}, s.ipAvailability)
 	authn("POST /api/v3/bulk/assign-tags", "assign_device_tag", s.bulkAssignTags)
 	authn("POST /api/v3/bulk/export-subnets", "export_subnet_csv", s.bulkExportSubnets)
 
