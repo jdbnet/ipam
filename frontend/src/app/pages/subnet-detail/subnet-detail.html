@@ -43,6 +43,12 @@
           Export CSV
         </a>
       }
+      @if (session.can('add_device')) {
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="addDevice()">
+          <ng-icon name="lucideServer" />
+          Add device
+        </button>
+      }
       @if (session.can('edit_subnet')) {
         <button hlmBtn size="sm" type="button" (click)="editSubnet()">
           <ng-icon name="lucidePencil" />

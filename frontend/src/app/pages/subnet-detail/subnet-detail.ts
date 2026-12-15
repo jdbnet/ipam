@@ -153,7 +153,10 @@ export class SubnetDetail {
         id: 'hostname',
         header: 'Hostname',
         sortFn: 'alphanumeric',
-        cell: ({ row }) => flexRenderComponent(HostnameCell, { inputs: { hostname: row.original.hostname ?? '' } }),
+        cell: ({ row }) =>
+          flexRenderComponent(HostnameCell, {
+            inputs: { hostname: row.original.hostname ?? '', deviceId: row.original.device_id ?? null },
+          }),
       }),
       col.accessor((row) => row.notes ?? '', {
         id: 'notes',
@@ -180,6 +183,14 @@ export class SubnetDetail {
   exportUrl(): string {
     const subnet = this.subnet();
     return subnet ? this.api.subnetExportUrl(subnet.id) : '';
+  }
+
+  addDevice(): void {
+    const subnet = this.subnet();
+    if (!subnet) return;
+    void this.router.navigate(['/devices'], {
+      queryParams: { new: 1, subnet: subnet.id, return: `/subnets/${subnet.id}` },
+    });
   }
 
   editSubnet(): void {

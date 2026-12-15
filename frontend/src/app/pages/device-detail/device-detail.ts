@@ -83,6 +83,10 @@ export class DeviceDetail {
   readonly description = signal('');
   readonly saving = signal(false);
   readonly assignOpen = signal(false);
+  readonly site = signal('');
+  readonly subnetSites = computed(() => [...new Set(this.subnets().map((subnet) => subnet.site?.trim() || 'Unassigned'))].sort((a, b) => a.localeCompare(b)));
+  readonly subnetsForSite = computed(() => this.subnets().filter((subnet) => (subnet.site?.trim() || 'Unassigned') === this.site()));
+  readonly siteText = (value: string) => value;
   readonly subnetId = signal<number | null>(null);
   readonly ipId = signal<number | null>(null);
   readonly available = signal<{ id: number; ip: string }[]>([]);
@@ -224,10 +228,18 @@ export class DeviceDetail {
   }
 
   openAssign(): void {
+    this.site.set('');
     this.subnetId.set(null);
     this.ipId.set(null);
     this.available.set([]);
     this.assignOpen.set(true);
+  }
+
+  onSiteChange(site: string | null): void {
+    this.site.set(site ?? '');
+    this.subnetId.set(null);
+    this.ipId.set(null);
+    this.available.set([]);
   }
 
   async onSubnetChange(id: number | null): Promise<void> {

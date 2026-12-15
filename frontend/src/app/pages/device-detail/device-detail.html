@@ -233,14 +233,29 @@
       </hlm-dialog-header>
       <form class="grid gap-4" (submit)="assignAddress($event)">
         <div hlmField>
-          <label hlmFieldLabel for="assign-subnet">Subnet</label>
-          <hlm-select [value]="subnetId()" (valueChange)="onSubnetChange($any($event) ?? null)" [itemToString]="subnetName">
-            <hlm-select-trigger buttonId="assign-subnet" class="w-full">
-              <hlm-select-value placeholder="Choose a subnet" />
+          <label hlmFieldLabel for="assign-site">Site</label>
+          <hlm-select [value]="site()" (valueChange)="onSiteChange($any($event) ?? '')" [itemToString]="siteText">
+            <hlm-select-trigger buttonId="assign-site" class="w-full">
+              <hlm-select-value placeholder="Choose a site" />
             </hlm-select-trigger>
             <hlm-select-content *hlmSelectPortal class="max-h-72">
               <hlm-select-group>
-                @for (subnet of subnets(); track subnet.id) {
+                @for (name of subnetSites(); track name) {
+                  <hlm-select-item [value]="name">{{ name }}</hlm-select-item>
+                }
+              </hlm-select-group>
+            </hlm-select-content>
+          </hlm-select>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="assign-subnet">Subnet</label>
+          <hlm-select [value]="subnetId()" (valueChange)="onSubnetChange($any($event) ?? null)" [itemToString]="subnetName" [disabled]="!site()">
+            <hlm-select-trigger buttonId="assign-subnet" class="w-full">
+              <hlm-select-value [placeholder]="site() ? (subnetsForSite().length ? 'Choose a subnet' : 'No subnets at this site') : 'Pick a site first'" />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal class="max-h-72">
+              <hlm-select-group>
+                @for (subnet of subnetsForSite(); track subnet.id) {
                   <hlm-select-item [value]="subnet.id">
                     {{ subnet.name }} <span class="text-muted-foreground font-mono text-xs">{{ subnet.cidr }}</span>
                   </hlm-select-item>
