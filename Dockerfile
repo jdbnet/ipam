@@ -1,18 +1,18 @@
-FROM node:22-bookworm-slim AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json* ./frontend/
 RUN cd frontend && npm install
 COPY frontend/ ./frontend/
 RUN cd frontend && npm run build
 
-FROM golang:1.27-bookworm AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o /out/ipam ./cmd/ipam
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-alpine:nonroot
 WORKDIR /app
 COPY --from=build /out/ipam /app/ipam
 COPY openapi.json /app/openapi.json
