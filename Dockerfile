@@ -23,5 +23,7 @@ COPY --from=frontend /app/static/dist /app/static/dist
 ARG VERSION=unknown
 ENV VERSION=${VERSION}
 EXPOSE 5000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+	CMD wget -q --spider "http://127.0.0.1:5000/api/v3/auth/capabilities" || exit 1
 USER nonroot
 ENTRYPOINT ["/app/ipam"]
