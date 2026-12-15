@@ -1,6 +1,6 @@
 # IPAM API v2
 
-All endpoints are JSON under `/api/v2`. The Vue SPA uses **session cookies** (`credentials: include`); automation uses **API keys** (`X-API-Key`, `Authorization: Bearer`, or `?api_key=`).
+All endpoints are JSON under `/api/v2`. The Angular app uses **session cookies** (`credentials: include`); automation uses **API keys** (`X-API-Key`, `Authorization: Bearer`, or `?api_key=`).
 
 ## Authentication
 
@@ -65,7 +65,7 @@ List endpoints return `{ "items": [...] }`. Exceptions:
 
 Export (`GET /audit/export`) accepts the same filter params.
 
-See route handlers in `app.py` for required permissions and request bodies.
+See route handlers in `internal/server` for required permissions and request bodies.
 
 ## Example
 

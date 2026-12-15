@@ -1,0 +1,78 @@
+<div class="grid gap-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-base font-medium tracking-tight">Racks</h1>
+      <p class="text-muted-foreground text-sm">Physical cabinets and how full they are.</p>
+    </div>
+    @if (session.can('add_rack')) {
+      <button hlmBtn type="button" (click)="openCreate()">Add rack</button>
+    }
+  </div>
+  @if (error()) {
+    <p class="text-destructive text-sm">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p class="text-muted-foreground text-sm">Loading</p>
+  } @else {
+    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      @for (rack of racks(); track rack.id) {
+        <article hlmCard size="sm">
+          <div hlmCardHeader>
+            <a hlmCardTitle [routerLink]="['/racks', rack.id]" class="hover:underline">{{ rack.name }}</a>
+            <p hlmCardDescription>{{ rack.site }} · {{ rack.height_u }}U</p>
+          </div>
+          <div hlmCardContent class="grid gap-2">
+            <hlm-progress [value]="rack.percent_full ?? 0" [max]="100"><div hlmProgressIndicator></div></hlm-progress>
+            <p class="text-muted-foreground text-xs">{{ rack.percent_full ?? 0 }}% full</p>
+          </div>
+          <div hlmCardFooter class="gap-2">
+            @if (session.can('add_rack')) {
+              <button hlmBtn variant="outline" size="sm" type="button" (click)="openEdit(rack)">Edit</button>
+            }
+            @if (session.can('delete_rack')) {
+              <button hlmBtn variant="destructive" size="sm" type="button" (click)="pendingDelete.set(rack)">Delete</button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+<hlm-dialog [state]="dialogOpen() ? 'open' : 'closed'" (stateChanged)="dialogOpen.set($event === 'open')">
+  <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ editingId() ? 'Edit rack' : 'Add rack' }}</h2>
+      <p hlmDialogDescription>Height is measured in rack units.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="save($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="rack-name">Name</label>
+        <input hlmInput id="rack-name" name="name" required [value]="name()" (input)="name.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="rack-site">Site</label>
+        <input hlmInput id="rack-site" name="site" required [value]="site()" (input)="site.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="rack-height">Height (U)</label>
+        <input hlmInput id="rack-height" name="height_u" type="number" min="1" required [value]="height()" (input)="height.set($any($event.target).value)" />
+      </div>
+      @if (formError()) {
+        <p hlmFieldError>{{ formError() }}</p>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit">Save</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<app-confirm
+  [open]="pendingDelete() !== null"
+  (openChange)="!$event && pendingDelete.set(null)"
+  title="Delete rack"
+  [description]="'Delete ' + (pendingDelete()?.name ?? 'this rack') + '.'"
+  (confirmed)="confirmDelete()"
+/>

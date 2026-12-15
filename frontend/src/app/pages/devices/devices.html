@@ -1,0 +1,116 @@
+<div class="grid gap-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-base font-medium tracking-tight">Devices</h1>
+      <p class="text-muted-foreground text-sm">Hosts, their addresses, and tags.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      @if (session.can('add_device')) {
+        <button hlmBtn type="button" (click)="addOpen.set(true); formError.set('')">Add device</button>
+        <button hlmBtn variant="outline" type="button" (click)="bulkOpen.set(true); formError.set('')">Bulk create</button>
+      }
+    </div>
+  </div>
+
+  <search class="flex flex-wrap items-end gap-3">
+    <div hlmField class="min-w-48">
+      <label hlmFieldLabel for="tag-filter">Tag</label>
+      <select hlmInput id="tag-filter" [value]="tagFilter()" (change)="filterTag($any($event.target).value)">
+        <option value="">All tags</option>
+        @for (tag of tags(); track tag.id) {
+          <option [value]="tag.name">{{ tag.name }}</option>
+        }
+      </select>
+    </div>
+    @if (session.can('assign_device_tag') && selected().length) {
+      <div hlmField class="min-w-48">
+        <label hlmFieldLabel for="bulk-tag">Assign tag</label>
+        <select hlmInput id="bulk-tag" [value]="bulkTagId()" (change)="bulkTagId.set($any($event.target).value)">
+          <option value="">Choose</option>
+          @for (tag of tags(); track tag.id) {
+            <option [value]="tag.id">{{ tag.name }}</option>
+          }
+        </select>
+      </div>
+      <button hlmBtn type="button" (click)="assignSelectedTag()">Apply to {{ selected().length }}</button>
+    }
+  </search>
+
+  @if (error()) {
+    <p class="text-destructive text-sm">{{ error() }}</p>
+  }
+
+  <app-data-table [columns]="columns()" [data]="devices()" caption="Devices" label="Devices" />
+</div>
+
+<hlm-dialog [state]="addOpen() ? 'open' : 'closed'" (stateChanged)="addOpen.set($event === 'open')">
+  <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>Add device</h2>
+      <p hlmDialogDescription>Create a device and optionally assign a free address.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="create($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="device-name">Name</label>
+        <input hlmInput id="device-name" name="name" required [value]="name()" (input)="name.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="device-desc">Description</label>
+        <textarea hlmTextarea id="device-desc" name="description" rows="3" [value]="description()" (input)="description.set($any($event.target).value)"></textarea>
+      </div>
+      <label class="flex items-center gap-2 text-sm" for="assign-ip">
+        <input id="assign-ip" type="checkbox" [checked]="assignIp()" (change)="assignIp.set($any($event.target).checked)" />
+        Assign an address
+      </label>
+      @if (assignIp()) {
+        <div hlmField>
+          <label hlmFieldLabel for="device-subnet">Subnet</label>
+          <select hlmInput id="device-subnet" [value]="subnetId()" (change)="onSubnetChange($any($event.target).value)">
+            <option value="">Choose</option>
+            @for (subnet of subnets(); track subnet.id) {
+              <option [value]="subnet.id">{{ subnet.name }} ({{ subnet.cidr }})</option>
+            }
+          </select>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="device-ip">Address</label>
+          <select hlmInput id="device-ip" [value]="ipId()" (change)="ipId.set($any($event.target).value)">
+            <option value="">Choose</option>
+            @for (ip of available(); track ip.id) {
+              <option [value]="ip.id">{{ ip.ip }}</option>
+            }
+          </select>
+        </div>
+      }
+      @if (formError()) {
+        <p hlmFieldError>{{ formError() }}</p>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit">Create</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<hlm-dialog [state]="bulkOpen() ? 'open' : 'closed'" (stateChanged)="bulkOpen.set($event === 'open')">
+  <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>Bulk create</h2>
+      <p hlmDialogDescription>One device name per line.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="bulkCreate($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="bulk-names">Names</label>
+        <textarea hlmTextarea id="bulk-names" name="names" rows="8" required [value]="bulkNames()" (input)="bulkNames.set($any($event.target).value)"></textarea>
+      </div>
+      @if (formError()) {
+        <p hlmFieldError>{{ formError() }}</p>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit">Create</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>

@@ -1,21 +1,6 @@
-import { createApp } from "vue";
-import { createPinia } from "pinia";
-import App from "./App.vue";
-import router from "./router";
-import { setUnauthorizedHandler } from "./api";
-import { useAuthStore } from "./stores/auth";
-import "./style.css";
+import { bootstrapApplication } from '@angular/platform-browser';
+import { appConfig } from './app/app.config';
+import { App } from './app/app';
 
-const pinia = createPinia();
-const app = createApp(App);
-app.use(pinia).use(router);
-
-setUnauthorizedHandler(() => {
-  const auth = useAuthStore();
-  const current = router.currentRoute.value;
-  if (current.meta.public) return;
-  auth.logout();
-  router.push({ name: "login", query: { redirect: current.fullPath } });
-});
-
-app.mount("#app");
+bootstrapApplication(App, appConfig)
+  .catch((err) => console.error(err));

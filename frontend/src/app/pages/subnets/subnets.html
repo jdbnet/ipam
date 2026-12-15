@@ -1,0 +1,116 @@
+<div class="grid gap-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-base font-medium tracking-tight">Subnets</h1>
+      <p class="text-muted-foreground text-sm">Sites and prefixes, ordered the way you arrange them.</p>
+    </div>
+    @if (session.can('add_subnet')) {
+      <button hlmBtn type="button" (click)="openCreate()">Add subnet</button>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="text-destructive text-sm">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p class="text-muted-foreground text-sm">Loading</p>
+  } @else if (!groups().length) {
+    <section hlmCard class="border-dashed">
+      <div hlmCardContent class="text-muted-foreground py-10 text-center text-sm">No subnets yet.</div>
+    </section>
+  } @else {
+    <div class="grid gap-6">
+      @for (group of groups(); track group.site; let siteIndex = $index) {
+        <section class="grid gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-lg font-semibold">{{ group.site }}</h2>
+            <span hlmBadge variant="secondary">{{ group.subnets.length }}</span>
+            @if (session.can('edit_subnet')) {
+              <button hlmBtn variant="ghost" size="sm" type="button" (click)="moveSite(siteIndex, -1)">Move site up</button>
+              <button hlmBtn variant="ghost" size="sm" type="button" (click)="moveSite(siteIndex, 1)">Move site down</button>
+            }
+          </div>
+          <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            @for (subnet of group.subnets; track subnet.id; let index = $index) {
+              <article hlmCard size="sm">
+                <div hlmCardHeader>
+                  <a hlmCardTitle [routerLink]="['/subnets', subnet.id]" class="hover:underline">{{ subnet.name }}</a>
+                  <p hlmCardDescription class="font-mono">{{ subnet.cidr }}</p>
+                </div>
+                <div hlmCardContent class="grid gap-2">
+                  <hlm-progress [value]="subnet.utilization ?? 0" [max]="100">
+                    <div hlmProgressIndicator></div>
+                  </hlm-progress>
+                  <p class="text-muted-foreground text-xs">{{ subnet.utilization ?? 0 }}% used</p>
+                  @if (subnet.vlan_id) {
+                    <p class="text-muted-foreground text-xs">VLAN {{ subnet.vlan_id }}</p>
+                  }
+                </div>
+                <div hlmCardFooter class="flex flex-wrap gap-2">
+                  @if (session.can('edit_subnet')) {
+                    <button hlmBtn variant="outline" size="sm" type="button" (click)="openEdit(subnet)">Edit</button>
+                    <button hlmBtn variant="ghost" size="sm" type="button" (click)="moveSubnet(group.site, index, -1)">Up</button>
+                    <button hlmBtn variant="ghost" size="sm" type="button" (click)="moveSubnet(group.site, index, 1)">Down</button>
+                  }
+                  @if (session.can('delete_subnet')) {
+                    <button hlmBtn variant="destructive" size="sm" type="button" (click)="askDelete(subnet)">Delete</button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>
+
+<hlm-dialog [state]="dialogOpen() ? 'open' : 'closed'" (stateChanged)="dialogOpen.set($event === 'open')">
+  <hlm-dialog-content class="sm:max-w-lg" *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ editing() ? 'Edit subnet' : 'Add subnet' }}</h2>
+      <p hlmDialogDescription>Prefixes must be /24 or smaller.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="save($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="subnet-name">Name</label>
+        <input hlmInput id="subnet-name" name="name" required [value]="draft().name" (input)="patchDraft({ name: $any($event.target).value })" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="subnet-cidr">CIDR</label>
+        <input hlmInput id="subnet-cidr" name="cidr" required placeholder="10.0.0.0/24" [value]="draft().cidr" (input)="patchDraft({ cidr: $any($event.target).value })" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="subnet-site">Site</label>
+        <input hlmInput id="subnet-site" name="site" [value]="draft().site" (input)="patchDraft({ site: $any($event.target).value })" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="subnet-vlan">VLAN ID</label>
+        <input hlmInput id="subnet-vlan" name="vlan_id" inputmode="numeric" [value]="draft().vlan_id" (input)="patchDraft({ vlan_id: $any($event.target).value })" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="subnet-vlan-desc">VLAN description</label>
+        <input hlmInput id="subnet-vlan-desc" name="vlan_description" [value]="draft().vlan_description" (input)="patchDraft({ vlan_description: $any($event.target).value })" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="subnet-notes">VLAN notes</label>
+        <textarea hlmTextarea id="subnet-notes" name="vlan_notes" rows="3" [value]="draft().vlan_notes" (input)="patchDraft({ vlan_notes: $any($event.target).value })"></textarea>
+      </div>
+      @if (formError()) {
+        <p hlmFieldError>{{ formError() }}</p>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit" [disabled]="saving()">{{ saving() ? 'Saving' : 'Save' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<app-confirm
+  [open]="pendingDelete() !== null"
+  (openChange)="!$event && pendingDelete.set(null)"
+  title="Delete subnet"
+  [description]="'Delete ' + (pendingDelete()?.name ?? 'this subnet') + ' and its addresses.'"
+  (confirmed)="confirmDelete()"
+/>

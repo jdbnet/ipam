@@ -3,17 +3,22 @@
   "build": {
     "dockerfile": "Dockerfile"
   },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
   "settings": {},
   "customizations": {
     "vscode": {
       "extensions": [
-        "ms-python.python",
+        "golang.go",
         "vivaxy.vscode-conventional-commits",
         "esbenp.prettier-vscode"
       ]
     }
   },
-  "postCreateCommand": "pip install -r requirements.txt; curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -; sudo apt-get install -y nodejs",
+  "postCreateCommand": "go mod download",
   "forwardPorts": [5000],
   "remoteUser": "vscode"
 }

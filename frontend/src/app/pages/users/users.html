@@ -1,0 +1,125 @@
+<div class="grid gap-6">
+  <div>
+    <h1 class="text-base font-medium tracking-tight">Users</h1>
+    <p class="text-muted-foreground text-sm">Accounts, roles, and API keys.</p>
+  </div>
+  @if (error()) {
+    <p class="text-destructive text-sm">{{ error() }}</p>
+  }
+  <div hlmTabs [tab]="tab()" (tabActivated)="tab.set($event)">
+    <div hlmTabsList>
+      <button hlmTabsTrigger="users" type="button">Users</button>
+      <button hlmTabsTrigger="roles" type="button">Roles</button>
+    </div>
+    <div hlmTabsContent="users" class="grid gap-4 pt-4">
+      @if (session.can('manage_users')) {
+        <button hlmBtn class="w-fit" type="button" (click)="openAddUser()">Add user</button>
+      }
+      <app-data-table [columns]="userColumns()" [data]="users()" caption="Users" label="Users" />
+    </div>
+    <div hlmTabsContent="roles" class="grid gap-4 pt-4">
+      @if (session.can('manage_roles')) {
+        <button hlmBtn class="w-fit" type="button" (click)="openAddRole()">Add role</button>
+      }
+      <app-data-table [columns]="roleColumns()" [data]="roles()" caption="Roles" label="Roles" />
+    </div>
+  </div>
+</div>
+
+<hlm-dialog [state]="userOpen() ? 'open' : 'closed'" (stateChanged)="userOpen.set($event === 'open')">
+  <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ editingUserId() ? 'Edit user' : 'Add user' }}</h2>
+      <p hlmDialogDescription>Password is required for a new account.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="saveUser($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="user-name">Name</label>
+        <input hlmInput id="user-name" name="name" required autocomplete="name" [value]="name()" (input)="name.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="user-email">Email</label>
+        <input hlmInput id="user-email" name="email" type="email" required autocomplete="email" [value]="email()" (input)="email.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="user-password">Password</label>
+        <input hlmInput id="user-password" name="password" type="password" autocomplete="new-password" [required]="!editingUserId()" [value]="password()" (input)="password.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="user-role">Role</label>
+        <select hlmInput id="user-role" [value]="roleId()" (change)="roleId.set($any($event.target).value)">
+          <option value="">None</option>
+          @for (role of roles(); track role.id) {
+            <option [value]="role.id">{{ role.name }}</option>
+          }
+        </select>
+      </div>
+      @if (editingUserId()) {
+        <button hlmBtn variant="outline" type="button" (click)="regenKey(editingUserId()!)">Regenerate API key</button>
+        @if (apiKey()) {
+          <p class="font-mono text-sm">{{ apiKey() }}</p>
+        }
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit">Save</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<hlm-dialog [state]="roleOpen() ? 'open' : 'closed'" (stateChanged)="roleOpen.set($event === 'open')">
+  <hlm-dialog-content class="sm:max-w-lg" *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ editingRoleId() ? 'Edit role' : 'Add role' }}</h2>
+      <p hlmDialogDescription>Choose the permissions this role grants.</p>
+    </hlm-dialog-header>
+    <form class="grid max-h-[70vh] gap-4 overflow-auto" (submit)="saveRole($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="role-name">Name</label>
+        <input hlmInput id="role-name" name="name" required [value]="roleName()" (input)="roleName.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="role-desc">Description</label>
+        <input hlmInput id="role-desc" [value]="roleDescription()" (input)="roleDescription.set($any($event.target).value)" />
+      </div>
+      <label class="flex items-center gap-2 text-sm" for="role-2fa">
+        <hlm-switch id="role-2fa" [checked]="require2fa()" (checkedChange)="require2fa.set($event)" />
+        Require two-factor authentication
+      </label>
+      @for (group of permissionGroups(); track group[0]) {
+        <fieldset class="grid gap-2">
+          <legend class="text-sm font-medium">{{ group[0] }}</legend>
+          @for (permission of group[1]; track permission.id) {
+            <label class="flex items-center gap-2 text-sm">
+              <hlm-checkbox
+                [checked]="permissionIds().includes(permission.id)"
+                (checkedChange)="togglePerm(permission.id, $event)"
+              />
+              {{ permission.name }}
+            </label>
+          }
+        </fieldset>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit">Save</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<app-confirm
+  [open]="pendingUser() !== null"
+  (openChange)="!$event && pendingUser.set(null)"
+  title="Delete user"
+  [description]="'Delete ' + (pendingUser()?.email ?? 'this user') + '.'"
+  (confirmed)="confirmDeleteUser()"
+/>
+<app-confirm
+  [open]="pendingRole() !== null"
+  (openChange)="!$event && pendingRole.set(null)"
+  title="Delete role"
+  [description]="'Delete ' + (pendingRole()?.name ?? 'this role') + '.'"
+  (confirmed)="confirmDeleteRole()"
+/>

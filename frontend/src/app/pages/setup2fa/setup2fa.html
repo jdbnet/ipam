@@ -1,0 +1,45 @@
+<div class="flex min-h-svh items-center justify-center p-6">
+  <section hlmCard class="w-full max-w-md">
+    <div hlmCardHeader>
+      <h1 hlmCardTitle class="text-2xl">Set up two-factor authentication</h1>
+      <p hlmCardDescription>Scan the code, then confirm with a six-digit code.</p>
+    </div>
+    <div hlmCardContent class="grid gap-4">
+      @if (step() === 'verify') {
+        @if (qrCode()) {
+          <img [src]="'data:image/png;base64,' + qrCode()" alt="Authenticator QR code" class="mx-auto size-48" />
+        }
+        @if (secret()) {
+          <p class="text-muted-foreground text-center font-mono text-sm">{{ secret() }}</p>
+        }
+        <form class="grid gap-4" (submit)="verify($event)">
+          <div hlmField>
+            <label hlmFieldLabel for="setup-code">Authentication code</label>
+            <input
+              hlmInput
+              id="setup-code"
+              name="code"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              required
+              [value]="code()"
+              (input)="code.set($any($event.target).value)"
+            />
+          </div>
+          @if (error()) {
+            <p hlmFieldError>{{ error() }}</p>
+          }
+          <button hlmBtn type="submit" [disabled]="busy()">{{ busy() ? 'Checking' : 'Confirm' }}</button>
+        </form>
+      } @else {
+        <p class="text-sm">Save these backup codes. Each code can be used once.</p>
+        <ul class="bg-muted grid gap-1 rounded-md p-3 font-mono text-sm">
+          @for (item of backupCodes(); track item) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+        <button hlmBtn type="button" (click)="finish()">Continue</button>
+      }
+    </div>
+  </section>
+</div>

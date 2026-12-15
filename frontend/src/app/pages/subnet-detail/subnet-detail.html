@@ -1,0 +1,95 @@
+@if (loading()) {
+  <p class="text-muted-foreground text-sm">Loading</p>
+} @else if (error() && !subnet()) {
+  <p class="text-destructive text-sm">{{ error() }}</p>
+} @else if (subnet(); as subnet) {
+  <div class="grid gap-6">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <a routerLink="/subnets" class="text-muted-foreground text-sm underline-offset-4 hover:underline">Subnets</a>
+        <h1 class="text-base font-medium tracking-tight">{{ subnet.name }}</h1>
+        <p class="text-muted-foreground font-mono text-sm">{{ subnet.cidr }} · {{ subnet.site || 'Unassigned' }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        @if (session.can('view_dhcp') || session.can('configure_dhcp')) {
+          <button hlmBtn variant="outline" type="button" (click)="openDhcp()">DHCP</button>
+        }
+        @if (session.can('export_subnet_csv')) {
+          <a hlmBtn variant="outline" [href]="exportUrl()">Export CSV</a>
+        }
+      </div>
+    </div>
+
+    @if (error()) {
+      <p class="text-destructive text-sm">{{ error() }}</p>
+    }
+
+    <app-data-table
+      [columns]="columns()"
+      [data]="addresses()"
+      [caption]="'Addresses in ' + subnet.name"
+      label="Addresses"
+    />
+
+    <app-field-values
+      entityType="subnet"
+      [entityId]="subnet.id"
+      [values]="subnet.custom_fields ?? {}"
+      [canEdit]="session.can('edit_subnet')"
+    />
+  </div>
+
+  <hlm-dialog [state]="dhcpOpen() ? 'open' : 'closed'" (stateChanged)="dhcpOpen.set($event === 'open')">
+    <hlm-dialog-content *hlmDialogPortal>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>DHCP pool</h2>
+        <p hlmDialogDescription>Start and end addresses must sit inside the subnet.</p>
+      </hlm-dialog-header>
+      <form class="grid gap-4" (submit)="saveDhcp($event)">
+        <div hlmField>
+          <label hlmFieldLabel for="dhcp-start">Start IP</label>
+          <input hlmInput id="dhcp-start" name="start_ip" required [disabled]="!session.can('configure_dhcp')" [value]="dhcp().start_ip" (input)="dhcp.update((current) => ({ ...current, start_ip: $any($event.target).value }))" />
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="dhcp-end">End IP</label>
+          <input hlmInput id="dhcp-end" name="end_ip" required [disabled]="!session.can('configure_dhcp')" [value]="dhcp().end_ip" (input)="dhcp.update((current) => ({ ...current, end_ip: $any($event.target).value }))" />
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="dhcp-exclude">Excluded IPs</label>
+          <input hlmInput id="dhcp-exclude" name="excluded_ips" [disabled]="!session.can('configure_dhcp')" [value]="dhcp().excluded_ips" (input)="dhcp.update((current) => ({ ...current, excluded_ips: $any($event.target).value }))" />
+          <p hlmFieldDescription>Comma-separated addresses to keep out of the pool.</p>
+        </div>
+        @if (dhcpError()) {
+          <p hlmFieldError>{{ dhcpError() }}</p>
+        }
+        <hlm-dialog-footer>
+          <button hlmBtn variant="outline" hlmDialogClose type="button">Close</button>
+          @if (session.can('configure_dhcp')) {
+            <button hlmBtn type="submit">Save pool</button>
+          }
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <hlm-dialog [state]="historyOpen() ? 'open' : 'closed'" (stateChanged)="historyOpen.set($event === 'open')">
+    <hlm-dialog-content *hlmDialogPortal>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>History for {{ historyIp() }}</h2>
+        <p hlmDialogDescription>Recent changes recorded for this address.</p>
+      </hlm-dialog-header>
+      @if (!history().length) {
+        <p class="text-muted-foreground text-sm">No history.</p>
+      } @else {
+        <ul class="grid gap-2 text-sm">
+          @for (item of history(); track $index) {
+            <li>{{ item.timestamp }} {{ item.action }} {{ item.details }}</li>
+          }
+        </ul>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Close</button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </hlm-dialog>
+}

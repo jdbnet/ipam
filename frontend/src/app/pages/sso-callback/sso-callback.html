@@ -1,0 +1,16 @@
+<div class="flex min-h-svh items-center justify-center p-6">
+  <section hlmCard class="w-full max-w-md">
+    <div hlmCardHeader>
+      <h1 hlmCardTitle>Signing in</h1>
+      <p hlmCardDescription>Completing single sign-on.</p>
+    </div>
+    <div hlmCardContent>
+      @if (error()) {
+        <p class="text-destructive text-sm">{{ error() }}</p>
+        <a routerLink="/login" class="mt-4 inline-block text-sm underline-offset-4 hover:underline">Back to sign in</a>
+      } @else {
+        <hlm-spinner />
+      }
+    </div>
+  </section>
+</div>

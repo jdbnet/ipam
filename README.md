@@ -18,7 +18,7 @@
 ---
 
 Manage subnets, IP assignments, DHCP pools, devices, and rack layout from 
-a single web interface. Built with Flask and Vue 3, deployable with a single 
+a single web interface. Built with Go and Angular, deployable with a single 
 Docker Compose file.
 
 ![IPAM Dashboard](img/screenshot.png)
@@ -54,6 +54,7 @@ services:
       - MYSQL_PASSWORD=your_password
       - MYSQL_DATABASE=ipam
       - SECRET_KEY=your_secret_key        # generate with: openssl rand -hex 32
+      - PORT=5000
 ```
 
 A MySQL or MariaDB database is required. The schema is created automatically 
@@ -67,7 +68,8 @@ on first run. Log in with `admin@example.com` / `password` and change the passwo
 | `MYSQL_USER` | Yes | Database user |
 | `MYSQL_PASSWORD` | Yes | Database password |
 | `MYSQL_DATABASE` | Yes | Database name |
-| `SECRET_KEY` | Yes | Flask secret key - use a long random string |
+| `SECRET_KEY` | Yes | Session signing key. Use a long random string |
+| `PORT` | No | HTTP port (default `5000`) |
 
 ## Managed hosting
 

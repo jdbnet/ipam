@@ -1,0 +1,39 @@
+<div class="grid gap-6">
+  <div>
+    <h1 class="text-base font-medium tracking-tight">Settings</h1>
+    <p class="text-muted-foreground text-sm">Organisation branding shown in the sidebar and browser tab.</p>
+  </div>
+  <form hlmCard class="grid max-w-lg gap-4 p-6" [formRoot]="settingsForm" (submit)="onSubmit($event)">
+    <div hlmField>
+      <label hlmFieldLabel for="org-name">Organisation name</label>
+      <input hlmInput id="org-name" [formField]="settingsForm.org_name" />
+      <p hlmFieldDescription>Shown as “{{ model().org_name.trim() || 'IPAM' }}{{ model().org_name.trim() ? ' IPAM' : '' }}”.</p>
+      @if (settingsForm.org_name().touched()) {
+        @for (item of settingsForm.org_name().errors(); track item.kind) {
+          <p hlmFieldError>{{ item.message }}</p>
+        }
+      }
+    </div>
+    <div hlmField>
+      <label hlmFieldLabel for="org-logo">Logo URL</label>
+      <input hlmInput id="org-logo" [formField]="settingsForm.org_logo" />
+      <p hlmFieldDescription>URL or path to a PNG. Also used as the favicon.</p>
+    </div>
+    @if (model().org_logo) {
+      <img [src]="model().org_logo" alt="" class="h-10 w-fit rounded" />
+    }
+    <div hlmField>
+      <label hlmFieldLabel for="accent">Accent color</label>
+      <input hlmInput id="accent" type="color" [formField]="settingsForm.accent_color" />
+      <p hlmFieldDescription>Hex color such as #1ebe8a.</p>
+    </div>
+    @if (error()) {
+      <p hlmFieldError>{{ error() }}</p>
+    }
+    @if (session.can('manage_settings')) {
+      <button hlmBtn type="submit">Save</button>
+    } @else {
+      <p class="text-muted-foreground text-sm">You can view settings but cannot change them.</p>
+    }
+  </form>
+</div>

@@ -1,0 +1,58 @@
+<div class="grid max-w-lg gap-6">
+  <div>
+    <h1 class="text-base font-medium tracking-tight">Account</h1>
+    <p class="text-muted-foreground text-sm">{{ session.user()?.name }} · {{ session.user()?.email }}</p>
+  </div>
+  @if (error()) {
+    <p class="text-destructive text-sm">{{ error() }}</p>
+  }
+
+  <form hlmCard class="grid gap-4 p-6" [formRoot]="passwordForm" (submit)="changePassword($event)">
+    <h2 class="font-semibold">Change password</h2>
+    <div hlmField>
+      <label hlmFieldLabel for="current-password">Current password</label>
+      <input hlmInput id="current-password" type="password" autocomplete="current-password" [formField]="passwordForm.current" />
+      @if (passwordForm.current().touched()) {
+        @for (item of passwordForm.current().errors(); track item.kind) {
+          <p hlmFieldError>{{ item.message }}</p>
+        }
+      }
+    </div>
+    <div hlmField>
+      <label hlmFieldLabel for="new-password">New password</label>
+      <input hlmInput id="new-password" type="password" autocomplete="new-password" [formField]="passwordForm.next" />
+      @if (passwordForm.next().touched()) {
+        @for (item of passwordForm.next().errors(); track item.kind) {
+          <p hlmFieldError>{{ item.message }}</p>
+        }
+      }
+    </div>
+    <button hlmBtn type="submit">Update password</button>
+  </form>
+
+  @if (profile()?.totp_enabled) {
+    <section hlmCard class="grid gap-4 p-6">
+      <h2 class="font-semibold">Two-factor authentication</h2>
+      <p class="text-muted-foreground text-sm">
+        {{ profile()?.role_requires_2fa ? 'Your role requires two-factor authentication.' : 'Two-factor authentication is enabled.' }}
+      </p>
+      <form class="grid gap-3" (submit)="disable2fa($event)">
+        <div hlmField>
+          <label hlmFieldLabel for="mfa-password">Password</label>
+          <input hlmInput id="mfa-password" type="password" autocomplete="current-password" [value]="mfaPassword()" (input)="mfaPassword.set($any($event.target).value)" />
+        </div>
+        @if (!profile()?.role_requires_2fa) {
+          <button hlmBtn variant="destructive" type="submit">Disable two-factor authentication</button>
+        }
+        <button hlmBtn variant="outline" type="button" (click)="regenerate($event)">Regenerate backup codes</button>
+      </form>
+      @if (backupCodes().length) {
+        <ul class="bg-muted grid gap-1 rounded-md p-3 font-mono text-sm">
+          @for (code of backupCodes(); track code) {
+            <li>{{ code }}</li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>

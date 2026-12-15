@@ -1,0 +1,53 @@
+<div class="grid gap-6">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-base font-medium tracking-tight">Tags</h1>
+      <p class="text-muted-foreground text-sm">Labels you can attach to devices.</p>
+    </div>
+    @if (session.can('add_tag')) {
+      <button hlmBtn type="button" (click)="openCreate()">Add tag</button>
+    }
+  </div>
+  @if (error()) {
+    <p class="text-destructive text-sm">{{ error() }}</p>
+  }
+  <app-data-table [columns]="columns()" [data]="tags()" caption="Tags" label="Tags" />
+</div>
+
+<hlm-dialog [state]="dialogOpen() ? 'open' : 'closed'" (stateChanged)="dialogOpen.set($event === 'open')">
+  <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ editing() ? 'Edit tag' : 'Add tag' }}</h2>
+      <p hlmDialogDescription>Name is shown on devices. Color is a hex value.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="save($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="tag-name">Name</label>
+        <input hlmInput id="tag-name" name="name" required [value]="name()" (input)="name.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="tag-color">Color</label>
+        <input hlmInput id="tag-color" name="color" type="color" [value]="color()" (input)="color.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="tag-desc">Description</label>
+        <input hlmInput id="tag-desc" name="description" [value]="description()" (input)="description.set($any($event.target).value)" />
+      </div>
+      @if (formError()) {
+        <p hlmFieldError>{{ formError() }}</p>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit">Save</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<app-confirm
+  [open]="pendingDelete() !== null"
+  (openChange)="!$event && pendingDelete.set(null)"
+  title="Delete tag"
+  [description]="'Delete ' + (pendingDelete()?.name ?? 'this tag') + '.'"
+  (confirmed)="confirmDelete()"
+/>
