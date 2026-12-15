@@ -198,12 +198,7 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	key, err := auth.NewAPIKey()
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	res, err := s.db.ExecContext(r.Context(), `INSERT INTO User (name, email, password, role_id, api_key) VALUES (?, ?, ?, ?, ?)`, name, email, hash, roleID, key)
+	res, err := s.db.ExecContext(r.Context(), `INSERT INTO User (name, email, password, role_id) VALUES (?, ?, ?, ?)`, name, email, hash, roleID)
 	if isDuplicate(err) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email already exists"})
 		return
@@ -289,23 +284,6 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-}
-
-func (s *Server) regenerateAPIKey(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r, "id")
-	if !ok {
-		return
-	}
-	key, err := auth.NewAPIKey()
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	if _, err := s.db.ExecContext(r.Context(), `UPDATE User SET api_key = ? WHERE id = ?`, key, id); err != nil {
-		s.internal(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"api_key": key})
 }
 
 func (s *Server) listRoles(w http.ResponseWriter, r *http.Request) {

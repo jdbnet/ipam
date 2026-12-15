@@ -1,16 +1,19 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideBookOpen, lucideCheck, lucideCopy, lucideFileJson, lucideKeyRound } from '@ng-icons/lucide';
+import { lucideBookOpen, lucideCheck, lucideCopy, lucideFileJson, lucidePlus, lucideUsers } from '@ng-icons/lucide';
 import { FormField, FormRoot, disabled, form, required, submit } from '@angular/forms/signals';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { Api, errorMessage } from '../../core/api';
+import type { ApiKeyRow } from '../../core/models';
 import { Session, customLogo } from '../../core/session';
+import { Confirm } from '../../shared/confirm';
 import { Logo } from '../../shared/logo';
 
 @Component({
@@ -23,11 +26,13 @@ import { Logo } from '../../shared/logo';
     NgIcon,
     HlmButtonImports,
     HlmCardImports,
+    HlmDialogImports,
     HlmFieldImports,
     HlmInputImports,
     HlmInputGroupImports,
+    Confirm,
   ],
-  providers: [provideIcons({ lucideBookOpen, lucideFileJson, lucideCopy, lucideCheck, lucideKeyRound })],
+  providers: [provideIcons({ lucideBookOpen, lucideFileJson, lucideCopy, lucideCheck, lucidePlus, lucideUsers })],
   templateUrl: './settings.html',
 })
 export class Settings {
@@ -43,7 +48,27 @@ export class Settings {
   readonly error = signal('');
   readonly saving = signal(false);
   readonly copied = signal('');
-  readonly baseUrl = `${location.origin}/api/v2`;
+  readonly baseUrl = `${location.origin}/api/v3`;
+  readonly mcpUrl = `${location.origin}/mcp`;
+  readonly mcpExample = `{
+  "mcpServers": {
+    "ipam": {
+      "url": "${location.origin}/mcp",
+      "headers": { "Authorization": "Bearer YOUR_KEY" }
+    }
+  }
+}`;
+  readonly keys = signal<ApiKeyRow[]>([]);
+  readonly roles = signal<{ id: number; name: string }[]>([]);
+  readonly keysError = signal('');
+  readonly editorOpen = signal(false);
+  readonly editingId = signal<number | null>(null);
+  readonly draftName = signal('');
+  readonly draftRole = signal(0);
+  readonly formError = signal('');
+  readonly savingKey = signal(false);
+  readonly revealed = signal('');
+  readonly pendingDelete = signal<ApiKeyRow | null>(null);
 
   async copy(text: string): Promise<void> {
     try {
@@ -57,6 +82,75 @@ export class Settings {
 
   constructor() {
     void this.load();
+    void this.loadKeys();
+  }
+
+  openCreate(): void {
+    this.editingId.set(null);
+    this.draftName.set('');
+    this.draftRole.set(this.roles()[0]?.id ?? 0);
+    this.formError.set('');
+    this.editorOpen.set(true);
+  }
+
+  openEdit(key: ApiKeyRow): void {
+    this.editingId.set(key.id);
+    this.draftName.set(key.name);
+    this.draftRole.set(key.role_id ?? 0);
+    this.formError.set('');
+    this.editorOpen.set(true);
+  }
+
+  async saveKey(event: Event): Promise<void> {
+    event.preventDefault();
+    if (!this.draftName().trim() || !this.draftRole()) {
+      this.formError.set('Name and role are required.');
+      return;
+    }
+    this.savingKey.set(true);
+    this.formError.set('');
+    const body = { name: this.draftName().trim(), role_id: this.draftRole() };
+    try {
+      const editing = this.editingId();
+      if (editing) {
+        await this.api.updateApiKey(editing, body);
+        toast.success('API key updated');
+      } else {
+        const created = await this.api.createApiKey(body);
+        this.revealed.set(created.api_key);
+        toast.success('API key created');
+      }
+      this.editorOpen.set(false);
+      await this.loadKeys();
+    } catch (err) {
+      this.formError.set(errorMessage(err));
+    } finally {
+      this.savingKey.set(false);
+    }
+  }
+
+  async regenerate(key: ApiKeyRow): Promise<void> {
+    try {
+      const result = await this.api.regenerateApiKey(key.id);
+      this.revealed.set(result.api_key);
+      await this.loadKeys();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+
+  async confirmDelete(): Promise<void> {
+    const key = this.pendingDelete();
+    if (!key) return;
+    try {
+      await this.api.deleteApiKey(key.id);
+      toast.success(`Deleted ${key.name}`);
+      await this.loadKeys();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      this.pendingDelete.set(null);
+    }
   }
 
   async onSubmit(event: Event): Promise<void> {
@@ -106,6 +200,16 @@ export class Settings {
       });
     } catch (err) {
       this.error.set(errorMessage(err));
+    }
+  }
+
+  private async loadKeys(): Promise<void> {
+    try {
+      const data = await this.api.apiKeys();
+      this.keys.set(data.items ?? []);
+      this.roles.set(data.roles ?? []);
+    } catch (err) {
+      this.keysError.set(errorMessage(err));
     }
   }
 }

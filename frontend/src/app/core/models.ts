@@ -97,6 +97,15 @@ export interface AuditEntry {
   timestamp?: string;
 }
 
+export interface ApiKeyRow {
+  id: number;
+  name: string;
+  role_id: number | null;
+  role_name?: string;
+  hint: string;
+  created_at: string;
+}
+
 export interface UserRow {
   id: number;
   name: string;

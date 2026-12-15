@@ -1,26 +1,14 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import {
-  lucideCheck,
-  lucideCopy,
-  lucideKeyRound,
-  lucidePencil,
-  lucidePlus,
-  lucideShieldCheck,
-  lucideTrash2,
-  lucideTriangleAlert,
-  lucideUsers,
-} from '@ng-icons/lucide';
+import { lucidePencil, lucidePlus, lucideShieldCheck, lucideTrash2, lucideUsers } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
-import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
-import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmScrollAreaImports } from '@spartan-ng/helm/scroll-area';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
@@ -113,13 +101,11 @@ const roleCol = createColumnHelper<DataTableFeatures, RoleRow>();
   imports: [
     NgIcon,
     NgScrollbarModule,
-    HlmAlertImports,
     HlmButtonImports,
     HlmCheckboxImports,
     HlmDialogImports,
     HlmFieldImports,
     HlmInputImports,
-    HlmInputGroupImports,
     HlmScrollAreaImports,
     HlmSelectImports,
     HlmSwitchImports,
@@ -133,13 +119,9 @@ const roleCol = createColumnHelper<DataTableFeatures, RoleRow>();
     provideIcons({
       lucidePlus,
       lucidePencil,
-      lucideKeyRound,
       lucideTrash2,
-      lucideCopy,
-      lucideCheck,
       lucideUsers,
       lucideShieldCheck,
-      lucideTriangleAlert,
     }),
   ],
   templateUrl: './users.html',
@@ -174,13 +156,6 @@ export class Users {
   readonly require2fa = signal(false);
   readonly permissionIds = signal<number[]>([]);
   readonly roleError = signal('');
-
-  // API key dialog
-  readonly keyUser = signal<UserRow | null>(null);
-  readonly apiKey = signal('');
-  readonly keyBusy = signal(false);
-  readonly copied = signal(false);
-  readonly origin = location.origin;
 
   readonly pendingUser = signal<UserRow | null>(null);
   readonly pendingRole = signal<RoleRow | null>(null);
@@ -238,7 +213,6 @@ export class Users {
               actions: canManage
                 ? [
                     { label: 'Edit', icon: 'lucidePencil', run: () => this.openEditUser(row.original) },
-                    { label: 'API key…', icon: 'lucideKeyRound', run: () => this.openKey(row.original) },
                     {
                       label: 'Delete',
                       icon: 'lucideTrash2',
@@ -388,45 +362,6 @@ export class Users {
       toast.error(errorMessage(err));
     } finally {
       this.pendingUser.set(null);
-    }
-  }
-
-  // ---------------- API keys
-
-  openKey(user: UserRow): void {
-    this.keyUser.set(user);
-    this.apiKey.set('');
-    this.copied.set(false);
-  }
-
-  closeKey(): void {
-    this.keyUser.set(null);
-    this.apiKey.set('');
-  }
-
-  async generateKey(): Promise<void> {
-    const user = this.keyUser();
-    if (!user) return;
-    this.keyBusy.set(true);
-    try {
-      const result = await this.api.regenerateApiKey(user.id);
-      this.apiKey.set(result.api_key);
-      this.copied.set(false);
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      this.keyBusy.set(false);
-    }
-  }
-
-  async copy(text: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-      this.copied.set(true);
-      toast.success('Copied to clipboard');
-      setTimeout(() => this.copied.set(false), 2000);
-    } catch {
-      toast.error('Copy failed. Select the key and copy it manually.');
     }
   }
 

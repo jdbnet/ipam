@@ -158,7 +158,10 @@ func Init(ctx context.Context, database *sql.DB) error {
 	if err := ensureIndexes(ctx, database); err != nil {
 		return err
 	}
-	return runV2Migrations(ctx, database)
+	if err := runV2Migrations(ctx, database); err != nil {
+		return err
+	}
+	return migrateAPIKeys(ctx, database)
 }
 
 func ensureUserColumns(ctx context.Context, database *sql.DB) error {
@@ -166,9 +169,6 @@ func ensureUserColumns(ctx context.Context, database *sql.DB) error {
 		return err
 	}
 	if _, err := database.ExecContext(ctx, `ALTER TABLE User ADD CONSTRAINT fk_user_role FOREIGN KEY (role_id) REFERENCES Role(id)`); err != nil && !ignorableFK(err) {
-		return err
-	}
-	if err := addColumn(ctx, database, "User", "api_key", "ALTER TABLE User ADD COLUMN api_key VARCHAR(255) DEFAULT NULL UNIQUE"); err != nil {
 		return err
 	}
 	columns := []struct{ name, stmt string }{
@@ -367,50 +367,50 @@ func seedAccess(ctx context.Context, database *sql.DB) error {
 	if _, err := database.ExecContext(ctx, `UPDATE User SET role_id = ? WHERE role_id IS NULL`, adminID); err != nil {
 		return err
 	}
-	missing, err := database.QueryContext(ctx, `SELECT id FROM User WHERE api_key IS NULL`)
-	if err != nil {
-		return err
-	}
-	var users []int64
-	for missing.Next() {
-		var id int64
-		if err := missing.Scan(&id); err != nil {
-			missing.Close()
-			return err
-		}
-		users = append(users, id)
-	}
-	if err := missing.Err(); err != nil {
-		missing.Close()
-		return err
-	}
-	missing.Close()
-	for _, id := range users {
-		key, err := auth.NewAPIKey()
-		if err != nil {
-			return err
-		}
-		if _, err := database.ExecContext(ctx, `UPDATE User SET api_key = ? WHERE id = ?`, key, id); err != nil {
-			return err
-		}
-	}
 	var count int
 	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM User`).Scan(&count); err != nil {
 		return err
 	}
 	if count == 0 {
-		key, err := auth.NewAPIKey()
-		if err != nil {
-			return err
-		}
 		hash, err := auth.HashPassword("password")
 		if err != nil {
 			return err
 		}
-		_, err = database.ExecContext(ctx, `INSERT INTO User (name, email, password, role_id, api_key) VALUES (?, ?, ?, ?, ?)`,
-			"admin", "admin@example.com", hash, adminID, key)
+		_, err = database.ExecContext(ctx, `INSERT INTO User (name, email, password, role_id) VALUES (?, ?, ?, ?)`,
+			"admin", "admin@example.com", hash, adminID)
 		return err
 	}
+	return nil
+}
+
+func migrateAPIKeys(ctx context.Context, database *sql.DB) error {
+	if _, err := database.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS ApiKey (
+		id INTEGER PRIMARY KEY AUTO_INCREMENT,
+		name VARCHAR(255) NOT NULL,
+		token VARCHAR(255) NOT NULL UNIQUE,
+		role_id INTEGER,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		FOREIGN KEY (role_id) REFERENCES Role(id) ON DELETE SET NULL
+	)`); err != nil {
+		return fmt.Errorf("api keys: %w", err)
+	}
+	hasColumn, err := columnExists(ctx, database, "User", "api_key")
+	if err != nil || !hasColumn {
+		return err
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO ApiKey (name, token, role_id)
+		SELECT CONCAT(u.name, ' (migrated)'), u.api_key,
+			(SELECT r.id FROM Role r WHERE r.id = u.role_id)
+		FROM User u
+		WHERE u.api_key IS NOT NULL AND u.api_key <> ''
+		AND NOT EXISTS (SELECT 1 FROM ApiKey k WHERE BINARY k.token = BINARY u.api_key)`); err != nil {
+		return fmt.Errorf("migrate api keys: %w", err)
+	}
+	if _, err := database.ExecContext(ctx, `ALTER TABLE User DROP COLUMN api_key`); err != nil {
+		return fmt.Errorf("drop user api_key: %w", err)
+	}
+	slog.Info("Moved user API keys onto workspace keys")
 	return nil
 }
 

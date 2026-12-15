@@ -64,7 +64,7 @@
   <section hlmCard>
     <div hlmCardHeader>
       <h2 hlmCardTitle>REST API</h2>
-      <p hlmCardDescription>Automate subnets, addresses, devices and racks over JSON. Every request runs with the permissions of the key's owner.</p>
+      <p hlmCardDescription>Automate subnets, addresses, devices and racks over JSON. A request runs with the role assigned to the key.</p>
     </div>
     <div hlmCardContent class="grid gap-5">
       <div hlmField>
@@ -103,16 +103,135 @@
             <span class="text-muted-foreground text-xs">For clients and code generators</span>
           </span>
         </a>
-        @if (session.can('view_users')) {
-          <a routerLink="/users" class="hover:bg-muted/60 flex items-start gap-3 rounded-lg border p-3 transition-colors">
-            <span class="bg-muted text-soft grid size-8 shrink-0 place-items-center rounded-md"><ng-icon name="lucideKeyRound" /></span>
-            <span class="grid gap-0.5">
-              <span class="text-sm font-medium">API keys</span>
-              <span class="text-muted-foreground text-xs">Issued per user, from the user's menu</span>
-            </span>
-          </a>
-        }
+        <a routerLink="/users" class="hover:bg-muted/60 flex items-start gap-3 rounded-lg border p-3 transition-colors">
+          <span class="bg-muted text-soft grid size-8 shrink-0 place-items-center rounded-md"><ng-icon name="lucideUsers" /></span>
+          <span class="grid gap-0.5">
+            <span class="text-sm font-medium">Roles</span>
+            <span class="text-muted-foreground text-xs">Create roles, then assign one to a key</span>
+          </span>
+        </a>
       </div>
     </div>
   </section>
+
+  <section hlmCard>
+    <div hlmCardHeader class="flex-row items-start justify-between gap-3">
+      <div>
+        <h2 hlmCardTitle>API keys</h2>
+        <p hlmCardDescription>Workspace keys, not tied to a person. Each key uses the role you choose.</p>
+      </div>
+      @if (session.can('manage_settings')) {
+        <button hlmBtn size="sm" type="button" (click)="openCreate()"><ng-icon name="lucidePlus" /> Add key</button>
+      }
+    </div>
+    <div hlmCardContent class="grid gap-3">
+      @if (keysError()) {
+        <p class="text-destructive text-sm">{{ keysError() }}</p>
+      } @else if (!keys().length) {
+        <p class="text-muted-foreground text-sm">No API keys yet.</p>
+      } @else {
+        @for (key of keys(); track key.id) {
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2">
+            <div class="min-w-0">
+              <div class="truncate text-sm font-medium">{{ key.name }}</div>
+              <div class="text-muted-foreground text-xs">{{ key.role_name || 'No role' }} · {{ key.hint }}</div>
+            </div>
+            @if (session.can('manage_settings')) {
+              <div class="flex flex-wrap gap-2">
+                <button hlmBtn variant="outline" size="sm" type="button" (click)="openEdit(key)">Edit</button>
+                <button hlmBtn variant="outline" size="sm" type="button" (click)="regenerate(key)">Regenerate</button>
+                <button hlmBtn variant="destructive" size="sm" type="button" (click)="pendingDelete.set(key)">Delete</button>
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+  </section>
+
+  <section hlmCard>
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>MCP server</h2>
+      <p hlmCardDescription>
+        Clients connect with the same API keys. The key's role needs the permission "Connect to the MCP server".
+        Add that permission on the <a routerLink="/users" class="underline-offset-4 hover:underline">roles</a> page.
+      </p>
+    </div>
+    <div hlmCardContent class="grid gap-4">
+      <div hlmField>
+        <label hlmFieldLabel for="mcp-url">Endpoint</label>
+        <div hlmInputGroup>
+          <input hlmInputGroupInput id="mcp-url" class="font-mono text-sm" readonly [value]="mcpUrl" (focus)="$any($event.target).select()" />
+          <div hlmInputGroupAddon align="inline-end">
+            <button hlmInputGroupButton size="icon-xs" type="button" (click)="copy(mcpUrl)" [attr.aria-label]="copied() === mcpUrl ? 'Copied' : 'Copy MCP URL'">
+              <ng-icon [name]="copied() === mcpUrl ? 'lucideCheck' : 'lucideCopy'" />
+            </button>
+          </div>
+        </div>
+      </div>
+      <pre class="bg-muted text-soft overflow-x-auto rounded-lg p-3 font-mono text-xs leading-relaxed">{{ mcpExample }}</pre>
+      <p class="text-muted-foreground text-xs">Tools: list_subnets, get_subnet, list_devices, search. Each tool also needs the matching view permission.</p>
+    </div>
+  </section>
 </div>
+
+<hlm-dialog [state]="editorOpen() ? 'open' : 'closed'" (stateChanged)="editorOpen.set($event === 'open')">
+  <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>{{ editingId() ? 'Edit API key' : 'Add API key' }}</h2>
+      <p hlmDialogDescription>The role decides what this key can do.</p>
+    </hlm-dialog-header>
+    <form class="grid gap-4" (submit)="saveKey($event)">
+      <div hlmField>
+        <label hlmFieldLabel for="key-name">Name</label>
+        <input hlmInput id="key-name" required [value]="draftName()" (input)="draftName.set($any($event.target).value)" />
+      </div>
+      <div hlmField>
+        <label hlmFieldLabel for="key-role">Role</label>
+        <select hlmInput id="key-role" [value]="draftRole()" (change)="draftRole.set(+$any($event.target).value)">
+          <option [value]="0">Choose a role</option>
+          @for (role of roles(); track role.id) {
+            <option [value]="role.id">{{ role.name }}</option>
+          }
+        </select>
+        <p hlmFieldDescription>Roles are created on the <a routerLink="/users" class="underline-offset-4 hover:underline">Users</a> page.</p>
+      </div>
+      @if (formError()) {
+        <p class="text-destructive text-sm">{{ formError() }}</p>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        <button hlmBtn type="submit" [disabled]="savingKey()">{{ savingKey() ? 'Saving…' : 'Save' }}</button>
+      </hlm-dialog-footer>
+    </form>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<hlm-dialog [state]="revealed() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && revealed.set('')">
+  <hlm-dialog-content *hlmDialogPortal>
+    <hlm-dialog-header>
+      <h2 hlmDialogTitle>Copy this key</h2>
+      <p hlmDialogDescription>It is shown once. Store it with the client that will call the API or MCP server.</p>
+    </hlm-dialog-header>
+    <div hlmInputGroup>
+      <input hlmInputGroupInput class="font-mono text-xs" readonly [value]="revealed()" (focus)="$any($event.target).select()" />
+      <div hlmInputGroupAddon align="inline-end">
+        <button hlmInputGroupButton size="icon-xs" type="button" (click)="copy(revealed())" aria-label="Copy key">
+          <ng-icon [name]="copied() === revealed() ? 'lucideCheck' : 'lucideCopy'" />
+        </button>
+      </div>
+    </div>
+    <hlm-dialog-footer>
+      <button hlmBtn type="button" (click)="revealed.set('')">Done</button>
+    </hlm-dialog-footer>
+  </hlm-dialog-content>
+</hlm-dialog>
+
+<app-confirm
+  [open]="pendingDelete() !== null"
+  (openChange)="!$event && pendingDelete.set(null)"
+  title="Delete API key?"
+  [description]="(pendingDelete()?.name ?? 'This key') + ' stops working immediately.'"
+  action="Delete key"
+  (confirmed)="confirmDelete()"
+/>

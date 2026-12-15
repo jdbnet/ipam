@@ -144,7 +144,7 @@ func (s *Server) regenerateBackupCodes(w http.ResponseWriter, r *http.Request) {
 func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 	user := userFrom(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"api_version": "2.0",
+		"api_version": "3.0",
 		"user":        map[string]any{"id": user.ID, "name": user.Name, "email": user.Email},
 		"permissions": user.PermissionList(),
 		"org":         s.branding(),

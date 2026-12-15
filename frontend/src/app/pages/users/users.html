@@ -94,59 +94,6 @@
   </hlm-dialog-content>
 </hlm-dialog>
 
-<!-- API key -->
-<hlm-dialog [state]="keyUser() ? 'open' : 'closed'" (stateChanged)="$event === 'closed' && closeKey()">
-  <hlm-dialog-content class="sm:max-w-lg" *hlmDialogPortal>
-    <hlm-dialog-header>
-      <h2 hlmDialogTitle>API key for {{ keyUser()?.name }}</h2>
-      <p hlmDialogDescription>
-        Scripts and integrations use this key to call the REST API with {{ keyUser()?.name }}'s permissions.
-      </p>
-    </hlm-dialog-header>
-
-    @if (apiKey()) {
-      <div class="grid gap-4">
-        <div hlmField>
-          <label hlmFieldLabel for="api-key">New key</label>
-          <div hlmInputGroup>
-            <input hlmInputGroupInput id="api-key" class="font-mono text-xs" readonly [value]="apiKey()" (focus)="$any($event.target).select()" />
-            <div hlmInputGroupAddon align="inline-end">
-              <button hlmInputGroupButton size="icon-xs" type="button" [attr.aria-label]="copied() ? 'Copied' : 'Copy key'" (click)="copy(apiKey())">
-                <ng-icon [name]="copied() ? 'lucideCheck' : 'lucideCopy'" />
-              </button>
-            </div>
-          </div>
-          <p hlmFieldDescription>Copy it now. It won't be shown again.</p>
-        </div>
-        <div class="grid gap-2">
-          <p class="text-sm font-medium">Try it</p>
-          <pre class="bg-muted text-soft overflow-x-auto rounded-lg p-3 font-mono text-xs leading-relaxed">curl -H "X-API-Key: {{ apiKey() }}" \
-  {{ origin }}/api/v2/subnets</pre>
-          <p class="text-muted-foreground text-xs">
-            The key also works as <code class="font-mono">Authorization: Bearer …</code>.
-            <a class="text-primary underline-offset-4 hover:underline" href="/api/docs" target="_blank" rel="noopener">API reference</a>
-          </p>
-        </div>
-      </div>
-      <hlm-dialog-footer>
-        <button hlmBtn type="button" (click)="closeKey()">Done</button>
-      </hlm-dialog-footer>
-    } @else {
-      <div hlmAlert>
-        <ng-icon name="lucideTriangleAlert" class="text-warning" />
-        <h3 hlmAlertTitle>Generating a key replaces the old one</h3>
-        <p hlmAlertDescription>Anything still using the current key stops working straight away.</p>
-      </div>
-      <hlm-dialog-footer>
-        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-        <button hlmBtn type="button" [disabled]="keyBusy()" (click)="generateKey()">
-          <ng-icon name="lucideKeyRound" /> {{ keyBusy() ? 'Generating…' : 'Generate new key' }}
-        </button>
-      </hlm-dialog-footer>
-    }
-  </hlm-dialog-content>
-</hlm-dialog>
-
 <!-- Add / edit role -->
 <hlm-dialog [state]="roleOpen() ? 'open' : 'closed'" (stateChanged)="roleOpen.set($event === 'open')">
   <hlm-dialog-content class="flex max-h-[90svh] flex-col sm:max-w-2xl" *hlmDialogPortal>
@@ -215,7 +162,7 @@
   [open]="pendingUser() !== null"
   (openChange)="!$event && pendingUser.set(null)"
   title="Delete user?"
-  [description]="(pendingUser()?.name ?? 'This user') + ' loses access immediately, and their API key stops working.'"
+  [description]="(pendingUser()?.name ?? 'This user') + ' loses access immediately.'"
   action="Delete user"
   (confirmed)="confirmDeleteUser()"
 />

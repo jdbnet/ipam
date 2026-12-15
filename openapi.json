@@ -2,13 +2,13 @@
   "openapi": "3.0.3",
   "info": {
     "title": "IPAM API",
-    "version": "2.0",
+    "version": "3.0",
     "description": "JSON REST API for IP Address Management (IPAM).\n\n**Authentication**\n- Browser UI: session cookie after `POST /auth/login` (send cookies on subsequent requests).\n- Automation: API key via `X-API-Key` header, `Authorization: Bearer <key>`, or `?api_key=` query parameter.\n  Regenerate keys from the Users page in the web UI.\n\n**Authorization**\nEach endpoint requires a permission (see `x-permission`). API keys inherit permissions from the user's role.\n\n**List responses**\nMost list endpoints return `{ \"items\": [...] }`. Audit log returns `{ \"items\", \"total\" }`."
   },
   "servers": [
     {
-      "url": "/api/v2",
-      "description": "API v2 base path"
+      "url": "/api/v3",
+      "description": "API v3 base path. /api/v2 is accepted and served as v3."
     }
   ],
   "tags": [
@@ -2424,23 +2424,50 @@
         ]
       }
     },
-    "/users/{user_id}/regenerate-api-key": {
+    "/api-keys": {
+      "get": {
+        "summary": "List workspace API keys and roles that can be assigned",
+        "responses": { "200": { "description": "Keys (secret is not included) and roles" } },
+        "x-permission": "view_settings",
+        "tags": ["API keys"]
+      },
       "post": {
-        "summary": "Regenerate user API key",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/userId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "New API key (shown once)"
-          }
-        },
-        "x-permission": "manage_users",
-        "tags": [
-          "Users"
-        ]
+        "summary": "Create an API key",
+        "description": "Body: { name, role_id }. The token is returned once.",
+        "responses": { "201": { "description": "Created key" } },
+        "x-permission": "manage_settings",
+        "tags": ["API keys"]
+      }
+    },
+    "/api-keys/{id}": {
+      "put": {
+        "summary": "Rename a key or change its role",
+        "responses": { "200": { "description": "Updated" } },
+        "x-permission": "manage_settings",
+        "tags": ["API keys"]
+      },
+      "delete": {
+        "summary": "Delete an API key",
+        "responses": { "200": { "description": "Deleted" } },
+        "x-permission": "manage_settings",
+        "tags": ["API keys"]
+      }
+    },
+    "/api-keys/{id}/regenerate": {
+      "post": {
+        "summary": "Replace the key secret",
+        "responses": { "200": { "description": "New token, shown once" } },
+        "x-permission": "manage_settings",
+        "tags": ["API keys"]
+      }
+    },
+    "/mcp": {
+      "post": {
+        "summary": "Model Context Protocol endpoint",
+        "description": "JSON-RPC. Requires an API key (or session) whose role includes use_mcp. Tools also check the role's existing view permissions.",
+        "responses": { "200": { "description": "JSON-RPC result" } },
+        "x-permission": "use_mcp",
+        "tags": ["MCP"]
       }
     },
     "/roles": {

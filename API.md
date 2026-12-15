@@ -1,25 +1,25 @@
-# IPAM API v2
+# IPAM API v3
 
-All endpoints are JSON under `/api/v2`. The Angular app uses **session cookies** (`credentials: include`); automation uses **API keys** (`X-API-Key`, `Authorization: Bearer`, or `?api_key=`).
+All endpoints are JSON under `/api/v3`. Requests to `/api/v2` are served by the same handlers, so existing scripts keep working. The Angular app uses **session cookies** (`credentials: include`); automation uses **workspace API keys** (`X-API-Key`, `Authorization: Bearer`, or `?api_key=`). A key is not tied to a user. It has its own role, and every request is limited to that role's permissions.
 
 ## Authentication
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/v2/auth/login` | `{ email, password }` → `{ ok }` or `{ requires_2fa }` / `{ requires_setup }` |
-| POST | `/api/v2/auth/verify-2fa` | `{ code, use_backup? }` |
-| POST | `/api/v2/auth/setup-2fa` | `{ action: "generate" \| "verify", code? }` |
-| POST | `/api/v2/auth/logout` | Clear session |
-| GET | `/api/v2/auth/me` | User, permissions, org branding |
+| POST | `/api/v3/auth/login` | `{ email, password }` → `{ ok }` or `{ requires_2fa }` / `{ requires_setup }` |
+| POST | `/api/v3/auth/verify-2fa` | `{ code, use_backup? }` |
+| POST | `/api/v3/auth/setup-2fa` | `{ action: "generate" \| "verify", code? }` |
+| POST | `/api/v3/auth/logout` | Clear session |
+| GET | `/api/v3/auth/me` | User, permissions, org branding |
 
 ## Account
 
 | Method | Endpoint |
 |--------|----------|
-| GET | `/api/v2/account` |
-| POST | `/api/v2/account/change-password` |
-| POST | `/api/v2/account/disable-2fa` |
-| POST | `/api/v2/account/regenerate-backup-codes` |
+| GET | `/api/v3/account` |
+| POST | `/api/v3/account/change-password` |
+| POST | `/api/v3/account/disable-2fa` |
+| POST | `/api/v3/account/regenerate-backup-codes` |
 
 ## List response format
 
@@ -33,24 +33,26 @@ List endpoints return `{ "items": [...] }`. Exceptions:
 
 | Resource | Endpoints |
 |----------|-----------|
-| Dashboard | `GET /api/v2/dashboard` |
-| Search | `GET /api/v2/search?q=` |
+| Dashboard | `GET /api/v3/dashboard` |
+| Search | `GET /api/v3/search?q=` |
 | Devices | CRUD + `/ips`, `/tags`, `/ip-history`, `/custom-fields` |
 | Subnets | CRUD + `/available-ips`, `/next_free_ip`, `/export`, `/dhcp`, `/custom-fields` |
-| IP addresses | `PATCH /api/v2/ip-addresses/{id}` (notes) |
-| IP history | `GET /api/v2/ips/{ip}/history` |
+| IP addresses | `PATCH /api/v3/ip-addresses/{id}` (notes) |
+| IP history | `GET /api/v3/ips/{ip}/history` |
 | Tags | CRUD + device tag assign/remove |
 | Racks | CRUD + `/devices`, `/export` |
 | Custom fields | CRUD + `POST /custom-fields/reorder` |
 | Audit | `GET /audit`, `GET /audit/actions`, `GET /audit/export` |
-| Users & roles | CRUD + `POST /users/{id}/regenerate-api-key` |
+| Users & roles | CRUD |
+| API keys | `GET/POST /api-keys`, `PUT/DELETE /api-keys/{id}`, `POST /api-keys/{id}/regenerate` |
+| MCP | `POST /mcp` (JSON-RPC, permission `use_mcp`) |
 | Permissions | `GET /permissions` |
 | Bulk | `POST /bulk/assign-ips`, `/create-devices`, `/assign-tags`, `/export-subnets` |
 
 ### Subnet IP helpers
 
-- `GET /api/v2/subnets/{id}/available-ips` — unassigned IPs outside DHCP pools
-- `GET /api/v2/subnets/{id}/next_free_ip` — first available IP (also excludes DHCP pools)
+- `GET /api/v3/subnets/{id}/available-ips` — unassigned IPs outside DHCP pools
+- `GET /api/v3/subnets/{id}/next_free_ip` — first available IP (also excludes DHCP pools)
 
 ### Audit query parameters
 
@@ -70,8 +72,8 @@ See route handlers in `internal/server` for required permissions and request bod
 ## Example
 
 ```bash
-curl -H "X-API-Key: YOUR_KEY" https://host/api/v2/devices
+curl -H "X-API-Key: YOUR_KEY" https://host/api/v3/devices
 curl -c cookies.txt -X POST -H "Content-Type: application/json" \
   -d '{"email":"admin@example.com","password":"password"}' \
-  https://host/api/v2/auth/login
+  https://host/api/v3/auth/login
 ```

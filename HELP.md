@@ -131,28 +131,48 @@ The system uses a granular role-based access control (RBAC) system to manage use
    - Create and manage users
    - Assign roles to users
    - Create custom roles with specific permissions
-   - View and regenerate API keys
+
+API keys are not attached to users. Create them on the Settings page and give each key a role. The same role list is edited under Users.
 
 ### REST API
 
-Programmatic access uses **`/api/v2`**. The browser SPA uses session cookies; automation uses API keys via:
+Programmatic access uses **`/api/v3`**. `/api/v2` still works and is served as v3. The browser SPA uses session cookies; automation uses API keys via:
 
 - `X-API-Key` header
 - `Authorization: Bearer <api_key>` header
 - `?api_key=<api_key>` query parameter
 
-Each user has an API key (view/regenerate on the Users page). Keys respect the same RBAC permissions as the web UI.
+A key runs with the permissions of the role you assigned when you created or edited it. The secret is shown only when the key is created or regenerated.
 
 Full endpoint reference: [API.md](API.md)
 
+### MCP server
+
+The same API keys can connect an MCP client to `POST /mcp`. The key's role must include **Connect to the MCP server** (`use_mcp`). Each tool also checks the role's normal view permissions, so a key that can open the MCP server still cannot list subnets unless it has `view_subnet`.
+
+Tools: `list_subnets`, `get_subnet`, `list_devices`, `search`.
+
+```json
+{
+  "mcpServers": {
+    "ipam": {
+      "url": "https://your-server:5000/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_KEY"
+      }
+    }
+  }
+}
+```
+
 ```bash
 # List devices
-curl -H "X-API-Key: YOUR_KEY" https://your-server:5000/api/v2/devices
+curl -H "X-API-Key: YOUR_KEY" https://your-server:5000/api/v3/devices
 
 # Session login (browser-style)
 curl -c cookies.txt -X POST -H "Content-Type: application/json" \
   -d '{"email":"admin@example.com","password":"password"}' \
-  https://your-server:5000/api/v2/auth/login
+  https://your-server:5000/api/v3/auth/login
 ```
 
 ## Kubernetes Deployment

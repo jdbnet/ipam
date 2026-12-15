@@ -43,6 +43,7 @@ var permissions = []permission{
 	{"manage_roles", "Manage roles and permissions", "Admin"},
 	{"view_settings", "View Settings page", "Admin"},
 	{"manage_settings", "Manage organisation settings", "Admin"},
+	{"use_mcp", "Connect to the MCP server", "API"},
 }
 
 var userPermissions = []string{

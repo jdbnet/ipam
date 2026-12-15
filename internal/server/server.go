@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -90,91 +91,116 @@ func (s *Server) routes() http.Handler {
 		handle(pattern, s.protectAny(perms, h))
 	}
 
-	handle("GET /api/v2/auth/capabilities", s.capabilities)
-	handle("GET /api/v2/auth/sso/login", s.ssoLogin)
-	handle("POST /api/v2/auth/sso/callback", s.ssoCallback)
-	handle("POST /api/v2/auth/login", s.login)
-	handle("POST /api/v2/auth/logout", s.logout)
-	handle("GET /api/v2/auth/me", s.me)
-	handle("POST /api/v2/auth/verify-2fa", s.verify2FA)
-	handle("POST /api/v2/auth/setup-2fa", s.setup2FA)
+	handle("GET /api/v3/auth/capabilities", s.capabilities)
+	handle("GET /api/v3/auth/sso/login", s.ssoLogin)
+	handle("POST /api/v3/auth/sso/callback", s.ssoCallback)
+	handle("POST /api/v3/auth/login", s.login)
+	handle("POST /api/v3/auth/logout", s.logout)
+	handle("GET /api/v3/auth/me", s.me)
+	handle("POST /api/v3/auth/verify-2fa", s.verify2FA)
+	handle("POST /api/v3/auth/setup-2fa", s.setup2FA)
 
-	authn("GET /api/v2/account", "", s.account)
-	authn("POST /api/v2/account/change-password", "", s.changePassword)
-	authn("POST /api/v2/account/disable-2fa", "", s.disable2FA)
-	authn("POST /api/v2/account/regenerate-backup-codes", "", s.regenerateBackupCodes)
-	authn("GET /api/v2/info", "", s.info)
+	authn("GET /api/v3/account", "", s.account)
+	authn("POST /api/v3/account/change-password", "", s.changePassword)
+	authn("POST /api/v3/account/disable-2fa", "", s.disable2FA)
+	authn("POST /api/v3/account/regenerate-backup-codes", "", s.regenerateBackupCodes)
+	authn("GET /api/v3/info", "", s.info)
 
-	authn("GET /api/v2/devices", "view_devices", s.listDevices)
-	authn("POST /api/v2/devices", "add_device", s.createDevice)
-	handle("/api/v2/devices/{path...}", s.deviceRoutes)
+	authn("GET /api/v3/devices", "view_devices", s.listDevices)
+	authn("POST /api/v3/devices", "add_device", s.createDevice)
+	handle("/api/v3/devices/{path...}", s.deviceRoutes)
 
-	authn("GET /api/v2/subnets", "view_subnet", s.listSubnets)
-	authn("POST /api/v2/subnets", "add_subnet", s.createSubnet)
-	authn("POST /api/v2/subnets/layout", "edit_subnet", s.subnetLayout)
-	authn("GET /api/v2/subnets/{id}", "view_subnet", s.getSubnet)
-	authn("PUT /api/v2/subnets/{id}", "edit_subnet", s.updateSubnet)
-	authn("DELETE /api/v2/subnets/{id}", "delete_subnet", s.deleteSubnet)
-	authn("GET /api/v2/subnets/{id}/next_free_ip", "view_subnet", s.nextFreeIP)
-	authn("GET /api/v2/subnets/{id}/available-ips", "view_subnet", s.availableIPs)
-	authn("GET /api/v2/subnets/{id}/export", "export_subnet_csv", s.exportSubnet)
-	anyPerm("GET /api/v2/subnets/{id}/dhcp", []string{"view_dhcp", "configure_dhcp"}, s.getDHCP)
-	authn("POST /api/v2/subnets/{id}/dhcp", "configure_dhcp", s.setDHCP)
-	authn("PATCH /api/v2/subnets/{id}/custom-fields", "edit_subnet", s.patchSubnetFields)
+	authn("GET /api/v3/subnets", "view_subnet", s.listSubnets)
+	authn("POST /api/v3/subnets", "add_subnet", s.createSubnet)
+	authn("POST /api/v3/subnets/layout", "edit_subnet", s.subnetLayout)
+	authn("GET /api/v3/subnets/{id}", "view_subnet", s.getSubnet)
+	authn("PUT /api/v3/subnets/{id}", "edit_subnet", s.updateSubnet)
+	authn("DELETE /api/v3/subnets/{id}", "delete_subnet", s.deleteSubnet)
+	authn("GET /api/v3/subnets/{id}/next_free_ip", "view_subnet", s.nextFreeIP)
+	authn("GET /api/v3/subnets/{id}/available-ips", "view_subnet", s.availableIPs)
+	authn("GET /api/v3/subnets/{id}/export", "export_subnet_csv", s.exportSubnet)
+	anyPerm("GET /api/v3/subnets/{id}/dhcp", []string{"view_dhcp", "configure_dhcp"}, s.getDHCP)
+	authn("POST /api/v3/subnets/{id}/dhcp", "configure_dhcp", s.setDHCP)
+	authn("PATCH /api/v3/subnets/{id}/custom-fields", "edit_subnet", s.patchSubnetFields)
 
-	authn("GET /api/v2/racks", "view_racks", s.listRacks)
-	authn("POST /api/v2/racks", "add_rack", s.createRack)
-	authn("GET /api/v2/racks/{id}", "view_rack", s.getRack)
-	authn("PUT /api/v2/racks/{id}", "add_rack", s.updateRack)
-	authn("DELETE /api/v2/racks/{id}", "delete_rack", s.deleteRack)
-	authn("POST /api/v2/racks/{id}/devices", "add_device_to_rack", s.addRackDevice)
-	authn("DELETE /api/v2/racks/{id}/devices/{rackDeviceId}", "remove_device_from_rack", s.removeRackDevice)
-	authn("GET /api/v2/racks/{id}/export", "export_rack_csv", s.exportRack)
+	authn("GET /api/v3/racks", "view_racks", s.listRacks)
+	authn("POST /api/v3/racks", "add_rack", s.createRack)
+	authn("GET /api/v3/racks/{id}", "view_rack", s.getRack)
+	authn("PUT /api/v3/racks/{id}", "add_rack", s.updateRack)
+	authn("DELETE /api/v3/racks/{id}", "delete_rack", s.deleteRack)
+	authn("POST /api/v3/racks/{id}/devices", "add_device_to_rack", s.addRackDevice)
+	authn("DELETE /api/v3/racks/{id}/devices/{rackDeviceId}", "remove_device_from_rack", s.removeRackDevice)
+	authn("GET /api/v3/racks/{id}/export", "export_rack_csv", s.exportRack)
 
-	authn("GET /api/v2/tags", "view_tags", s.listTags)
-	authn("POST /api/v2/tags", "add_tag", s.createTag)
-	authn("GET /api/v2/tags/{id}", "view_tags", s.getTag)
-	authn("PUT /api/v2/tags/{id}", "edit_tag", s.updateTag)
-	authn("DELETE /api/v2/tags/{id}", "delete_tag", s.deleteTag)
+	authn("GET /api/v3/tags", "view_tags", s.listTags)
+	authn("POST /api/v3/tags", "add_tag", s.createTag)
+	authn("GET /api/v3/tags/{id}", "view_tags", s.getTag)
+	authn("PUT /api/v3/tags/{id}", "edit_tag", s.updateTag)
+	authn("DELETE /api/v3/tags/{id}", "delete_tag", s.deleteTag)
 
-	authn("GET /api/v2/custom_fields/{entity}", "view_custom_fields", s.listCustomFields)
-	authn("POST /api/v2/custom_fields", "manage_custom_fields", s.createCustomField)
-	authn("PUT /api/v2/custom_fields/{id}", "manage_custom_fields", s.updateCustomField)
-	authn("DELETE /api/v2/custom_fields/{id}", "manage_custom_fields", s.deleteCustomField)
-	authn("POST /api/v2/custom-fields/reorder", "manage_custom_fields", s.reorderCustomFields)
+	authn("GET /api/v3/custom_fields/{entity}", "view_custom_fields", s.listCustomFields)
+	authn("POST /api/v3/custom_fields", "manage_custom_fields", s.createCustomField)
+	authn("PUT /api/v3/custom_fields/{id}", "manage_custom_fields", s.updateCustomField)
+	authn("DELETE /api/v3/custom_fields/{id}", "manage_custom_fields", s.deleteCustomField)
+	authn("POST /api/v3/custom-fields/reorder", "manage_custom_fields", s.reorderCustomFields)
 
-	authn("GET /api/v2/audit/actions", "view_audit", s.auditActions)
-	authn("GET /api/v2/audit/export", "view_audit", s.exportAudit)
-	authn("GET /api/v2/audit", "view_audit", s.listAudit)
-	authn("GET /api/v2/ips/{ip}/history", "view_subnet", s.ipHistory)
-	authn("PATCH /api/v2/ip-addresses/{id}", "edit_subnet", s.patchIPNotes)
+	authn("GET /api/v3/audit/actions", "view_audit", s.auditActions)
+	authn("GET /api/v3/audit/export", "view_audit", s.exportAudit)
+	authn("GET /api/v3/audit", "view_audit", s.listAudit)
+	authn("GET /api/v3/ips/{ip}/history", "view_subnet", s.ipHistory)
+	authn("PATCH /api/v3/ip-addresses/{id}", "edit_subnet", s.patchIPNotes)
 
-	authn("GET /api/v2/users", "view_users", s.listUsers)
-	authn("POST /api/v2/users", "manage_users", s.createUser)
-	authn("PUT /api/v2/users/{id}", "manage_users", s.updateUser)
-	authn("DELETE /api/v2/users/{id}", "manage_users", s.deleteUser)
-	authn("POST /api/v2/users/{id}/regenerate-api-key", "manage_users", s.regenerateAPIKey)
-	authn("GET /api/v2/roles", "view_users", s.listRoles)
-	authn("POST /api/v2/roles", "manage_roles", s.createRole)
-	authn("PUT /api/v2/roles/{id}", "manage_roles", s.updateRole)
-	authn("DELETE /api/v2/roles/{id}", "manage_roles", s.deleteRole)
-	authn("GET /api/v2/permissions", "manage_roles", s.listPermissions)
-	authn("GET /api/v2/settings", "view_settings", s.getSettings)
-	authn("PUT /api/v2/settings", "manage_settings", s.updateSettings)
+	authn("GET /api/v3/users", "view_users", s.listUsers)
+	authn("POST /api/v3/users", "manage_users", s.createUser)
+	authn("PUT /api/v3/users/{id}", "manage_users", s.updateUser)
+	authn("DELETE /api/v3/users/{id}", "manage_users", s.deleteUser)
+	authn("GET /api/v3/roles", "view_users", s.listRoles)
+	authn("POST /api/v3/roles", "manage_roles", s.createRole)
+	authn("PUT /api/v3/roles/{id}", "manage_roles", s.updateRole)
+	authn("DELETE /api/v3/roles/{id}", "manage_roles", s.deleteRole)
+	authn("GET /api/v3/permissions", "manage_roles", s.listPermissions)
+	authn("GET /api/v3/settings", "view_settings", s.getSettings)
+	authn("PUT /api/v3/settings", "manage_settings", s.updateSettings)
+	authn("GET /api/v3/api-keys", "view_settings", s.listAPIKeys)
+	authn("POST /api/v3/api-keys", "manage_settings", s.createAPIKey)
+	authn("PUT /api/v3/api-keys/{id}", "manage_settings", s.updateAPIKey)
+	authn("POST /api/v3/api-keys/{id}/regenerate", "manage_settings", s.regenerateAPIKey)
+	authn("DELETE /api/v3/api-keys/{id}", "manage_settings", s.deleteAPIKey)
 
-	authn("GET /api/v2/dashboard", "view_index", s.dashboard)
-	authn("GET /api/v2/search", "", s.search)
-	authn("POST /api/v2/bulk/assign-ips", "add_device_ip", s.bulkAssignIPs)
-	authn("POST /api/v2/bulk/create-devices", "add_device", s.bulkCreateDevices)
-	authn("POST /api/v2/bulk/assign-tags", "assign_device_tag", s.bulkAssignTags)
-	authn("POST /api/v2/bulk/export-subnets", "export_subnet_csv", s.bulkExportSubnets)
+	handle("POST /mcp", s.mcp)
+
+	authn("GET /api/v3/dashboard", "view_index", s.dashboard)
+	authn("GET /api/v3/search", "", s.search)
+	authn("POST /api/v3/bulk/assign-ips", "add_device_ip", s.bulkAssignIPs)
+	authn("POST /api/v3/bulk/create-devices", "add_device", s.bulkCreateDevices)
+	authn("POST /api/v3/bulk/assign-tags", "assign_device_tag", s.bulkAssignTags)
+	authn("POST /api/v3/bulk/export-subnets", "export_subnet_csv", s.bulkExportSubnets)
 
 	handle("GET /api/openapi.json", s.openAPI)
 	handle("GET /api/docs", s.apiDocs)
 	handle("GET /favicon.ico", s.favicon)
 	handle("GET /assets/{path...}", s.assets)
 	mux.HandleFunc("/", s.wrap(s.spa))
-	return mux
+	return redirectV2(mux)
+}
+
+// redirectV2 serves /api/v2 on the v3 handlers. The client keeps the response
+// it would have received from v3, including the method and body, so scripts
+// that do not follow HTTP redirects keep working.
+func redirectV2(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if path != "/api/v2" && !strings.HasPrefix(path, "/api/v2/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		cloned := r.Clone(r.Context())
+		cloned.URL.Path = "/api/v3" + strings.TrimPrefix(path, "/api/v2")
+		cloned.URL.RawPath = ""
+		w.Header().Set("Deprecation", "true")
+		w.Header().Set("Link", "<"+cloned.URL.Path+`>; rel="successor-version"`)
+		next.ServeHTTP(w, cloned)
+	})
 }
 
 func (s *Server) wrap(next http.HandlerFunc) http.HandlerFunc {
@@ -238,8 +264,8 @@ func (s *Server) auditAPI(r *http.Request, user *currentUser, status int) {
 	if user == nil || user.AuthType != "api_key" || !mutating(r.Method) || s.db == nil {
 		return
 	}
-	details := "API call: " + r.Method + " " + r.URL.Path + " (Status: " + itoa(status) + ")"
-	if err := ipam.AddAudit(r.Context(), s.db, &user.ID, "api_usage", details, nil); err != nil {
+	details := "API key " + user.Name + ": " + r.Method + " " + r.URL.Path + " (Status: " + itoa(status) + ")"
+	if err := ipam.AddAudit(r.Context(), s.db, nil, "api_usage", details, nil); err != nil {
 		slog.Error("failed to log API usage", "err", err)
 	}
 }
@@ -259,20 +285,20 @@ func (s *Server) authenticate(r *http.Request) (*currentUser, error) {
 }
 
 func (s *Server) userFromAPIKey(ctx context.Context, key string) (*currentUser, error) {
-	var id int64
-	var name, email string
-	err := s.db.QueryRowContext(ctx, `SELECT id, name, email FROM User WHERE api_key = ?`, key).Scan(&id, &name, &email)
+	var name string
+	var roleID sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `SELECT name, role_id FROM ApiKey WHERE token = ?`, key).Scan(&name, &roleID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	perms, err := loadPermissions(ctx, s.db, id)
+	perms, err := loadRolePermissions(ctx, s.db, roleID)
 	if err != nil {
 		return nil, err
 	}
-	return &currentUser{ID: id, Name: name, Email: email, Perms: permSet(perms), AuthType: "api_key"}, nil
+	return &currentUser{Name: name, Perms: permSet(perms), AuthType: "api_key"}, nil
 }
 
 func loadPermissions(ctx context.Context, q ipam.Querier, userID int64) ([]string, error) {
@@ -286,6 +312,13 @@ func loadPermissions(ctx context.Context, q ipam.Querier, userID int64) ([]strin
 	}
 	if err != nil {
 		return nil, err
+	}
+	return loadRolePermissions(ctx, q, roleID)
+}
+
+func loadRolePermissions(ctx context.Context, q ipam.Querier, roleID sql.NullInt64) ([]string, error) {
+	if !roleID.Valid {
+		return []string{}, nil
 	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT p.name FROM RolePermission rp
