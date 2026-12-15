@@ -311,7 +311,7 @@ export class RowMenu {
   selector: 'app-search',
   imports: [NgIcon, HlmInputGroupImports],
   providers: [provideIcons({ lucideSearch, lucideX })],
-  host: { class: 'block w-full sm:w-64' },
+  host: { class: 'block w-full shrink-0 sm:w-64' },
   template: `
     <div hlmInputGroup class="h-8">
       <div hlmInputGroupAddon><ng-icon name="lucideSearch" aria-hidden="true" /></div>

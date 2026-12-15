@@ -33,7 +33,7 @@ import { Session } from '../../core/session';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
 import { FieldValues } from '../../shared/field-values';
-import { CellLink, Count, Empty, Meter, RowMenu, type RowAction, Search, StatCard, Status, usageTone } from '../../shared/kit';
+import { Count, Empty, Meter, RowMenu, type RowAction, Search, StatCard, Status, usageTone } from '../../shared/kit';
 import { HostnameCell } from './hostname-cell';
 
 type AddressFilter = 'all' | 'used' | 'free' | 'dhcp';
@@ -135,7 +135,7 @@ export class SubnetDetail {
       if (filter === 'free' && isUsed(ip)) return false;
       if (filter === 'dhcp' && !isDhcp(ip)) return false;
       if (!term) return true;
-      return [ip.ip, ip.hostname, ip.device_name, ip.notes].some((value) => (value ?? '').toLowerCase().includes(term));
+      return [ip.ip, ip.hostname, ip.notes].some((value) => (value ?? '').toLowerCase().includes(term));
     });
   });
 
@@ -154,17 +154,6 @@ export class SubnetDetail {
         header: 'Hostname',
         sortFn: 'alphanumeric',
         cell: ({ row }) => flexRenderComponent(HostnameCell, { inputs: { hostname: row.original.hostname ?? '' } }),
-      }),
-      col.accessor((row) => row.device_name ?? '', {
-        id: 'device',
-        header: 'Device',
-        sortFn: 'alphanumeric',
-        cell: ({ row }) =>
-          row.original.device_id
-            ? flexRenderComponent(CellLink, {
-                inputs: { link: ['/devices', row.original.device_id], label: row.original.device_name ?? 'Device' },
-              })
-            : '',
       }),
       col.accessor((row) => row.notes ?? '', {
         id: 'notes',
