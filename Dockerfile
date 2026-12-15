@@ -12,7 +12,9 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o /out/ipam ./cmd/ipam
 
-FROM gcr.io/distroless/static-alpine:nonroot
+FROM alpine:latest
+RUN apk add --no-cache ca-certificates \
+	&& adduser -D -H -u 65532 -s /sbin/nologin nonroot
 WORKDIR /app
 COPY --from=build /out/ipam /app/ipam
 COPY openapi.json /app/openapi.json
@@ -21,4 +23,5 @@ COPY --from=frontend /app/static/dist /app/static/dist
 ARG VERSION=unknown
 ENV VERSION=${VERSION}
 EXPOSE 5000
+USER nonroot
 ENTRYPOINT ["/app/ipam"]
