@@ -1,18 +1,24 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import type { MeResponse } from './models';
 import { Api } from './api';
-import { Theme } from './theme';
 
 const DEFAULT_ORG = {
   name: '',
-  logo: 'https://assets.jdbnet.co.uk/projects/ipam.png',
+  logo: '',
   accent: '#1ebe8a',
 };
+
+/** Logos the server reports when none is set: show the built-in mark for these. */
+const BUILT_IN_LOGOS = new Set(['https://assets.jdbnet.co.uk/projects/ipam.png', 'static/dist/favicon.svg', '/favicon.svg']);
+
+export function customLogo(logo: string | undefined | null): string {
+  const value = (logo ?? '').trim();
+  return value && !BUILT_IN_LOGOS.has(value) ? value : '';
+}
 
 @Injectable({ providedIn: 'root' })
 export class Session {
   private readonly api = inject(Api);
-  private readonly theme = inject(Theme);
   private load: Promise<void> | null = null;
 
   readonly loaded = signal(false);
@@ -53,11 +59,11 @@ export class Session {
     const accent = me.org?.accent_color || DEFAULT_ORG.accent;
     this.org.set({
       name: me.org?.name ?? '',
-      logo: me.org?.logo || DEFAULT_ORG.logo,
+      logo: customLogo(me.org?.logo),
       accent,
     });
-    this.theme.applyAccent(accent);
     document.title = this.productName();
+    setFavicon(this.org().logo || 'favicon.svg');
   }
 
   async login(email: string, password: string) {
@@ -75,4 +81,16 @@ export class Session {
     this.permissions.set([]);
     this.loaded.set(true);
   }
+}
+
+/** The tab icon is the organisation's logo, the same as the server's /favicon.ico. */
+function setFavicon(href: string): void {
+  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'icon';
+    document.head.appendChild(link);
+  }
+  link.removeAttribute('type');
+  link.href = href;
 }

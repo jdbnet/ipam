@@ -1,51 +1,51 @@
-<div class="flex min-h-svh items-center justify-center p-6">
-  <section hlmCard class="w-full max-w-md">
-    <div hlmCardHeader>
-      <h1 hlmCardTitle class="text-2xl">Sign in</h1>
-      <p hlmCardDescription>Access your IP address management workspace.</p>
-    </div>
-    <form hlmCardContent class="grid gap-4" [formRoot]="loginForm" (submit)="onSubmit($event)">
-      <div hlmField>
-        <label hlmFieldLabel for="email">Email</label>
-        <input
-          hlmInput
-          id="email"
-          type="email"
-          autocomplete="username"
-          [formField]="loginForm.email"
-        />
-        @if (loginForm.email().touched()) {
-          @for (item of loginForm.email().errors(); track item.kind) {
-            <p hlmFieldError>{{ item.message }}</p>
-          }
-        }
-      </div>
-      <div hlmField>
-        <label hlmFieldLabel for="password">Password</label>
-        <input
-          hlmInput
-          id="password"
-          type="password"
-          autocomplete="current-password"
-          [formField]="loginForm.password"
-        />
-        @if (loginForm.password().touched()) {
-          @for (item of loginForm.password().errors(); track item.kind) {
-            <p hlmFieldError>{{ item.message }}</p>
-          }
-        }
-      </div>
-      @if (error()) {
-        <p hlmFieldError>{{ error() }}</p>
-      }
-      <button hlmBtn type="submit" [disabled]="busy() || ssoLoading()">
-        {{ busy() ? 'Signing in' : 'Sign in' }}
+<app-auth-layout title="Welcome back" description="Sign in to manage your networks">
+  <form class="grid gap-5" [formRoot]="loginForm" (submit)="onSubmit($event)">
+    @if (ssoEnabled()) {
+      <button hlmBtn variant="outline" class="w-full" type="button" [disabled]="ssoLoading() || busy()" (click)="startSso()">
+        {{ ssoLoading() ? 'Redirecting…' : 'Continue with single sign-on' }}
       </button>
-      @if (ssoEnabled()) {
-        <button hlmBtn variant="outline" type="button" [disabled]="ssoLoading() || busy()" (click)="startSso()">
-          {{ ssoLoading() ? 'Redirecting' : 'Sign in with single sign-on' }}
-        </button>
+      <div class="text-muted-foreground relative text-center text-xs after:absolute after:inset-0 after:top-1/2 after:z-0 after:border-t">
+        <span class="bg-background relative z-10 px-2">Or with your email</span>
+      </div>
+    }
+    <div hlmField>
+      <label hlmFieldLabel for="email">Email</label>
+      <input hlmInput id="email" type="email" autocomplete="username" placeholder="you@example.com" [formField]="loginForm.email" />
+      @if (loginForm.email().touched()) {
+        @for (item of loginForm.email().errors(); track item.kind) {
+          <p hlmFieldError>{{ item.message }}</p>
+        }
       }
-    </form>
-  </section>
-</div>
+    </div>
+    <div hlmField>
+      <label hlmFieldLabel for="password">Password</label>
+      <div hlmInputGroup>
+        <input hlmInputGroupInput id="password" [type]="showPassword() ? 'text' : 'password'" autocomplete="current-password" [formField]="loginForm.password" />
+        <div hlmInputGroupAddon align="inline-end">
+          <button
+            hlmInputGroupButton
+            size="icon-xs"
+            type="button"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showPassword()"
+            (click)="showPassword.set(!showPassword())"
+          >
+            <ng-icon [name]="showPassword() ? 'lucideEyeOff' : 'lucideEye'" />
+          </button>
+        </div>
+      </div>
+      @if (loginForm.password().touched()) {
+        @for (item of loginForm.password().errors(); track item.kind) {
+          <p hlmFieldError>{{ item.message }}</p>
+        }
+      }
+    </div>
+    @if (error()) {
+      <p hlmFieldError role="alert">{{ error() }}</p>
+    }
+    <button hlmBtn class="w-full" type="submit" [disabled]="busy() || ssoLoading()">
+      {{ busy() ? 'Signing in…' : 'Sign in' }}
+    </button>
+    <p class="text-muted-foreground text-center text-xs text-balance">Forgotten your password? Ask an administrator to reset it from Users and roles.</p>
+  </form>
+</app-auth-layout>

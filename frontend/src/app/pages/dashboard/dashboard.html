@@ -1,87 +1,109 @@
-<div class="grid gap-3">
-  @if (loading()) {
-    <p class="text-muted-foreground text-sm">Loading</p>
-  } @else if (error()) {
-    <p class="text-destructive text-sm">{{ error() }}</p>
-  } @else if (stats(); as stats) {
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <section hlmCard size="sm">
-        <div hlmCardHeader>
-          <p hlmCardDescription>Utilization</p>
-          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ stats.utilization_percent }}%</h2>
-        </div>
-        <div hlmCardContent>
-          <p class="text-muted-foreground text-xs">{{ stats.used_ips }} used of {{ stats.total_ips }}</p>
-        </div>
-      </section>
-      <section hlmCard size="sm">
-        <div hlmCardHeader>
-          <p hlmCardDescription>Available</p>
-          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ stats.available_ips }}</h2>
-        </div>
-        <div hlmCardContent>
-          <p class="text-muted-foreground text-xs">Free addresses</p>
-        </div>
-      </section>
-      <section hlmCard size="sm">
-        <div hlmCardHeader>
-          <p hlmCardDescription>Subnets</p>
-          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ stats.subnet_count }}</h2>
-        </div>
-        <div hlmCardContent>
-          <p class="text-xs" [class]="stats.alerting_subnets ? 'text-amber-400' : 'text-emerald-400'">
-            {{ stats.alerting_subnets ? stats.alerting_subnets + ' at 90% or more' : 'None alerting' }}
-          </p>
-        </div>
-      </section>
-      <section hlmCard size="sm">
-        <div hlmCardHeader>
-          <p hlmCardDescription>Devices</p>
-          <h2 hlmCardTitle class="text-2xl tabular-nums">{{ stats.device_count }}</h2>
-        </div>
-        <div hlmCardContent>
-          <p class="text-muted-foreground text-xs">Registered in this workspace</p>
-        </div>
-      </section>
-    </div>
+@if (error()) {
+  <section hlmCard>
+    <app-empty icon="lucideSquareDashed" title="Couldn't load the overview" [text]="error()" />
+  </section>
+} @else if (stats(); as stats) {
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <app-stat-card
+      label="Address usage"
+      icon="lucideCircleGauge"
+      [value]="stats.utilization_percent"
+      suffix="%"
+      [headline]="stats.used_ips.toLocaleString() + ' of ' + stats.total_ips.toLocaleString() + ' addresses in use'"
+      [detail]="plural(stats.device_count, 'device') + ' registered'"
+    >
+      <app-status badge [tone]="usageTone()">{{ usageText() }}</app-status>
+      <app-meter visual class="w-full self-center" [value]="stats.utilization_percent" [showValue]="false" label="Address usage" />
+    </app-stat-card>
 
-    <div class="grid gap-3 xl:grid-cols-2">
-      <section hlmCard size="sm">
-        <div hlmCardHeader>
-          <h2 hlmCardTitle>Activity</h2>
-          <p hlmCardDescription>Audit events by local hour, last 24 hours</p>
-        </div>
-        <div hlmCardContent>
-          <tanstack-chart hlmChart [options]="activityChart()" />
-        </div>
-      </section>
-      <section hlmCard size="sm">
-        <div hlmCardHeader>
-          <h2 hlmCardTitle>Utilization</h2>
-          <p hlmCardDescription>Used capacity by subnet</p>
-        </div>
-        <div hlmCardContent>
-          @if (overview().length) {
-            <tanstack-chart hlmChart [options]="utilizationChart()" />
-          } @else {
-            <p class="text-muted-foreground text-sm">No subnets yet.</p>
+    <app-stat-card
+      label="Free addresses"
+      icon="lucideNetwork"
+      [value]="stats.available_ips.toLocaleString()"
+      [headline]="roomiest() ? 'Most room: ' + roomiest()!.name + ' (' + roomiest()!.available + ' free)' : 'No subnets yet'"
+      [detail]="tightest() ? 'Least room: ' + tightest()!.name + ' (' + tightest()!.available + ' free)' : 'Add a subnet to start'"
+    >
+      @if (overview().length) {
+        <app-status badge [tone]="stats.available_ips ? 'ok' : 'alert'">{{ plural(overview().length, 'subnet') }}</app-status>
+      }
+    </app-stat-card>
+
+    <app-stat-card
+      label="Subnets"
+      icon="lucideNetwork"
+      [value]="stats.subnet_count"
+      [headline]="alerting().length ? alerting().length + ' at ' + 90 + '% or more' : 'None at 90% or more'"
+      [detail]="plural(sites(), 'site') + (fullest() ? ' · fullest ' + fullest()!.name + ' ' + fullest()!.utilization + '%' : '')"
+    >
+      <app-status badge [tone]="alerting().length ? 'alert' : attention().length ? 'warn' : 'ok'">
+        {{ alerting().length ? alerting().length + ' alerting' : attention().length ? attention().length + ' filling up' : 'Healthy' }}
+      </app-status>
+      @if (overview().length) {
+        <div visual class="flex h-10 w-full items-end gap-1.5" role="img" [attr.aria-label]="'Usage of each subnet: ' + overview().length + ' subnets'">
+          @for (row of overview(); track row.id) {
+            <span
+              class="min-w-1 flex-1 rounded-[3px]"
+              [class]="row.utilization >= 90 ? 'bg-destructive' : row.utilization >= 75 ? 'bg-warning' : 'bg-success/80'"
+              [style.height.%]="Math.max(6, row.utilization)"
+              [title]="row.name + ' ' + row.utilization + '%'"
+            ></span>
           }
         </div>
-      </section>
-    </div>
+      }
+    </app-stat-card>
 
-    <section hlmCard size="sm" class="gap-0 py-0">
-      <div hlmCardHeader class="border-b py-3">
-        <h2 hlmCardTitle id="subnet-overview">Subnets</h2>
-        <p hlmCardDescription>{{ overview().length }} prefixes</p>
+    <app-stat-card
+      label="Changes, last 24 hours"
+      icon="lucideActivity"
+      [value]="changes()"
+      [headline]="busiest() ? 'Busiest hour ' + busiest()!.label + ' (' + busiest()!.count + ')' : 'No changes recorded'"
+      detail="Audit events, hourly"
+    >
+      <app-trend badge [now]="lastHalf()" [before]="firstHalf()" versus="the 12 hours before" />
+      <app-sparkline visual [values]="hourly()" [labels]="hourLabels()" unit="Changes" />
+    </app-stat-card>
+  </div>
+
+  <section hlmCard class="@container/card">
+    <div hlmCardHeader>
+      <h2 hlmCardTitle>Activity</h2>
+      <p hlmCardDescription>
+        {{ plural(changes(), 'change') }} in the last 24 hours, from the audit log
+      </p>
+    </div>
+    <div hlmCardContent class="px-2 sm:px-4">
+      @if (changes()) {
+        <tanstack-chart hlmChart [options]="activityChart()" />
+      } @else {
+        <app-empty icon="lucideActivity" title="Quiet day" text="Nothing has changed in the last 24 hours." />
+      }
+    </div>
+  </section>
+
+  <div hlmTabs [tab]="tab()" (tabActivated)="tab.set($any($event))" class="gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div hlmTabsList aria-label="Subnets to show">
+        <button hlmTabsTrigger="all" type="button">All subnets <app-count [value]="overview().length" /></button>
+        <button hlmTabsTrigger="attention" type="button">Needs attention <app-count [value]="attention().length" /></button>
       </div>
-      <app-data-table
-        [columns]="columns()"
-        [data]="overview()"
-        [framed]="false"
-        caption="Subnet utilization"
-        label="Subnet utilization"
-      />
-    </section>
-  }
-</div>
+      <app-search placeholder="Filter by name, prefix or site" [(value)]="query" />
+    </div>
+  </div>
+
+  <app-data-table
+    [columns]="columns"
+    [data]="rows()"
+    label="Subnet capacity"
+    one="subnet"
+    emptyIcon="lucideNetwork"
+    [emptyTitle]="tab() === 'attention' && !query() ? 'Nothing needs attention' : 'No subnets match'"
+    [emptyText]="tab() === 'attention' && !query() ? 'Every subnet is under 75% full.' : ''"
+  />
+} @else {
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" aria-busy="true">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <div class="bg-surface h-44 animate-pulse rounded-xl"></div>
+    }
+  </div>
+  <div class="bg-surface h-72 animate-pulse rounded-xl"></div>
+}

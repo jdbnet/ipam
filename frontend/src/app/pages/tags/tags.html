@@ -1,33 +1,39 @@
-<div class="grid gap-6">
-  <div class="flex flex-wrap items-end justify-between gap-3">
-    <div>
-      <h1 class="text-base font-medium tracking-tight">Tags</h1>
-      <p class="text-muted-foreground text-sm">Labels you can attach to devices.</p>
-    </div>
-    @if (session.can('add_tag')) {
-      <button hlmBtn type="button" (click)="openCreate()">Add tag</button>
-    }
-  </div>
-  @if (error()) {
-    <p class="text-destructive text-sm">{{ error() }}</p>
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <app-search placeholder="Filter tags" [(value)]="query" />
+  @if (session.can('add_tag')) {
+    <button hlmBtn size="sm" type="button" (click)="openCreate()">
+      <ng-icon name="lucidePlus" />
+      Add tag
+    </button>
   }
-  <app-data-table [columns]="columns()" [data]="tags()" caption="Tags" label="Tags" />
 </div>
 
+<app-data-table
+  [columns]="columns()"
+  [data]="rows()"
+  label="Tags"
+  one="tag"
+  [loading]="loading()"
+  emptyIcon="lucideTag"
+  [emptyTitle]="query() ? 'No matching tags' : 'No tags yet'"
+  [emptyText]="query() ? 'Try a different search.' : 'Tags group devices, such as production or storage.'"
+/>
+
 <hlm-dialog [state]="dialogOpen() ? 'open' : 'closed'" (stateChanged)="dialogOpen.set($event === 'open')">
-  <hlm-dialog-content *hlmDialogPortal>
+  <hlm-dialog-content class="sm:max-w-md" *hlmDialogPortal>
     <hlm-dialog-header>
       <h2 hlmDialogTitle>{{ editing() ? 'Edit tag' : 'Add tag' }}</h2>
-      <p hlmDialogDescription>Name is shown on devices. Color is a hex value.</p>
+      <p hlmDialogDescription>Tags are shown on devices and can be used to filter them.</p>
     </hlm-dialog-header>
     <form class="grid gap-4" (submit)="save($event)">
       <div hlmField>
         <label hlmFieldLabel for="tag-name">Name</label>
-        <input hlmInput id="tag-name" name="name" required [value]="name()" (input)="name.set($any($event.target).value)" />
+        <input hlmInput id="tag-name" name="name" required autocomplete="off" [value]="name()" (input)="name.set($any($event.target).value)" />
       </div>
       <div hlmField>
-        <label hlmFieldLabel for="tag-color">Color</label>
-        <input hlmInput id="tag-color" name="color" type="color" [value]="color()" (input)="color.set($any($event.target).value)" />
+        <label hlmFieldLabel for="tag-color">Colour</label>
+        <app-color-picker buttonId="tag-color" [(value)]="color" />
+        <p hlmFieldDescription>Shown as a dot next to the tag name.</p>
       </div>
       <div hlmField>
         <label hlmFieldLabel for="tag-desc">Description</label>
@@ -38,7 +44,7 @@
       }
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-        <button hlmBtn type="submit">Save</button>
+        <button hlmBtn type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : editing() ? 'Save changes' : 'Create tag' }}</button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
@@ -48,6 +54,6 @@
   [open]="pendingDelete() !== null"
   (openChange)="!$event && pendingDelete.set(null)"
   title="Delete tag"
-  [description]="'Delete ' + (pendingDelete()?.name ?? 'this tag') + '.'"
+  [description]="'Delete ' + (pendingDelete()?.name ?? 'this tag') + '? It is removed from ' + (pendingDelete()?.devices ?? 0) + ' devices.'"
   (confirmed)="confirmDelete()"
 />

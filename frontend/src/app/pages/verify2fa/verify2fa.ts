@@ -1,16 +1,16 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { Api, errorMessage } from '../../core/api';
 import { Session } from '../../core/session';
+import { AuthLayout } from '../../shared/auth-layout';
 
 @Component({
   selector: 'app-verify2fa',
-  imports: [RouterLink, HlmButtonImports, HlmCardImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports],
+  imports: [AuthLayout, RouterLink, HlmButtonImports, HlmCheckboxImports, HlmFieldImports, HlmInputImports],
   templateUrl: './verify2fa.html',
 })
 export class Verify2fa {

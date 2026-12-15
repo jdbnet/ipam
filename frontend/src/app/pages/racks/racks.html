@@ -1,69 +1,128 @@
-<div class="grid gap-6">
-  <div class="flex flex-wrap items-end justify-between gap-3">
-    <div>
-      <h1 class="text-base font-medium tracking-tight">Racks</h1>
-      <p class="text-muted-foreground text-sm">Physical cabinets and how full they are.</p>
-    </div>
-    @if (session.can('add_rack')) {
-      <button hlmBtn type="button" (click)="openCreate()">Add rack</button>
-    }
-  </div>
-  @if (error()) {
-    <p class="text-destructive text-sm">{{ error() }}</p>
-  }
-  @if (loading()) {
-    <p class="text-muted-foreground text-sm">Loading</p>
-  } @else {
-    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      @for (rack of racks(); track rack.id) {
-        <article hlmCard size="sm">
-          <div hlmCardHeader>
-            <a hlmCardTitle [routerLink]="['/racks', rack.id]" class="hover:underline">{{ rack.name }}</a>
-            <p hlmCardDescription>{{ rack.site }} · {{ rack.height_u }}U</p>
-          </div>
-          <div hlmCardContent class="grid gap-2">
-            <hlm-progress [value]="rack.percent_full ?? 0" [max]="100"><div hlmProgressIndicator></div></hlm-progress>
-            <p class="text-muted-foreground text-xs">{{ rack.percent_full ?? 0 }}% full</p>
-          </div>
-          <div hlmCardFooter class="gap-2">
-            @if (session.can('add_rack')) {
-              <button hlmBtn variant="outline" size="sm" type="button" (click)="openEdit(rack)">Edit</button>
-            }
-            @if (session.can('delete_rack')) {
-              <button hlmBtn variant="destructive" size="sm" type="button" (click)="pendingDelete.set(rack)">Delete</button>
-            }
-          </div>
-        </article>
-      }
-    </div>
-  }
+<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+  <app-stat-card
+    label="Racks"
+    icon="lucideWarehouse"
+    [value]="racks().length"
+    [headline]="plural(sites().length, 'site')"
+    [detail]="busiestSite() ? 'Most at ' + busiestSite()!.name + ' (' + busiestSite()!.count + ')' : 'No racks yet'"
+  />
+  <app-stat-card
+    label="Total capacity"
+    icon="lucideRuler"
+    [value]="capacity()"
+    suffix="U"
+    [headline]="used() + 'U occupied, ' + (capacity() - used()) + 'U free'"
+    detail="Across every rack"
+  />
+  <app-stat-card
+    label="Space used"
+    icon="lucideGauge"
+    [value]="usedPercent()"
+    suffix="%"
+    [headline]="fullest() ? 'Fullest: ' + fullest()!.name + ' at ' + (fullest()!.percent_full ?? 0) + '%' : 'Nothing mounted'"
+    detail="Occupied units over total capacity"
+  >
+    <app-status badge [tone]="tone(usedPercent())">{{ tone(usedPercent()) === 'ok' ? 'Room to grow' : tone(usedPercent()) === 'warn' ? 'Filling up' : 'Nearly full' }}</app-status>
+    <app-meter visual class="w-full self-center" [value]="usedPercent()" [showValue]="false" label="Rack space used" />
+  </app-stat-card>
+  <app-stat-card
+    label="Sites"
+    icon="lucideMapPin"
+    [value]="sites().length"
+    [headline]="sites().length ? sites()[0].name + (sites().length > 1 ? ' and ' + (sites().length - 1) + ' more' : '') : 'No sites'"
+    detail="Locations with at least one rack"
+  />
 </div>
 
+<div hlmTabs [tab]="site()" (tabActivated)="site.set($event)" class="gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div hlmTabsList aria-label="Filter by site">
+      <button hlmTabsTrigger="all" type="button">All <app-count [value]="racks().length" /></button>
+      @for (item of sites(); track item.name) {
+        <button [hlmTabsTrigger]="item.name" type="button">{{ item.name }} <app-count [value]="item.count" /></button>
+      }
+    </div>
+    <div class="flex w-full items-center gap-2 sm:w-auto">
+      <app-search class="sm:w-56" placeholder="Filter racks" [(value)]="query" />
+      @if (session.can('add_rack')) {
+        <button hlmBtn size="sm" type="button" (click)="openCreate()">
+          <ng-icon name="lucidePlus" />
+          Add rack
+        </button>
+      }
+    </div>
+  </div>
+</div>
+
+@if (loading()) {
+  <p class="text-muted-foreground py-10 text-center text-sm">Loading racks…</p>
+} @else if (!visible().length) {
+  <div class="rounded-lg border">
+    <app-empty
+      icon="lucideWarehouse"
+      [title]="racks().length ? 'No racks match' : 'No racks yet'"
+      [text]="racks().length ? 'Try another site or clear the filter.' : 'Add a rack to start laying out devices by U position.'"
+    >
+      @if (!racks().length && session.can('add_rack')) {
+        <button hlmBtn size="sm" type="button" (click)="openCreate()"><ng-icon name="lucidePlus" /> Add rack</button>
+      }
+    </app-empty>
+  </div>
+} @else {
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    @for (rack of visible(); track rack.id) {
+      <article hlmCard class="gap-4">
+        <div hlmCardHeader>
+          <h2 hlmCardTitle class="min-w-0">
+            <a [routerLink]="['/racks', rack.id]" class="hover:text-primary truncate underline-offset-4 hover:underline">{{ rack.name }}</a>
+          </h2>
+          <p hlmCardDescription>{{ rack.site }} · {{ rack.height_u }}U</p>
+          <div hlmCardAction><app-row-menu [actions]="menu(rack)" [label]="rack.name" /></div>
+        </div>
+        <div hlmCardContent class="grid gap-2">
+          <app-meter [value]="rack.percent_full ?? 0" [label]="rack.name + ' space used'" />
+        </div>
+        <div hlmCardFooter class="text-muted-foreground mt-auto justify-between text-sm">
+          <span class="tabular-nums">{{ rack.used_u ?? 0 }} of {{ rack.height_u }}U used</span>
+          <span class="text-subtle tabular-nums">{{ rack.height_u - (rack.used_u ?? 0) }}U free</span>
+        </div>
+      </article>
+    }
+  </div>
+}
+
 <hlm-dialog [state]="dialogOpen() ? 'open' : 'closed'" (stateChanged)="dialogOpen.set($event === 'open')">
-  <hlm-dialog-content *hlmDialogPortal>
+  <hlm-dialog-content class="sm:max-w-md" *hlmDialogPortal>
     <hlm-dialog-header>
       <h2 hlmDialogTitle>{{ editingId() ? 'Edit rack' : 'Add rack' }}</h2>
-      <p hlmDialogDescription>Height is measured in rack units.</p>
+      <p hlmDialogDescription>Height is measured in rack units (U).</p>
     </hlm-dialog-header>
     <form class="grid gap-4" (submit)="save($event)">
       <div hlmField>
         <label hlmFieldLabel for="rack-name">Name</label>
-        <input hlmInput id="rack-name" name="name" required [value]="name()" (input)="name.set($any($event.target).value)" />
+        <input hlmInput id="rack-name" name="name" required placeholder="LON-A01" [value]="name()" (input)="name.set($any($event.target).value)" />
       </div>
-      <div hlmField>
-        <label hlmFieldLabel for="rack-site">Site</label>
-        <input hlmInput id="rack-site" name="site" required [value]="site()" (input)="site.set($any($event.target).value)" />
-      </div>
-      <div hlmField>
-        <label hlmFieldLabel for="rack-height">Height (U)</label>
-        <input hlmInput id="rack-height" name="height_u" type="number" min="1" required [value]="height()" (input)="height.set($any($event.target).value)" />
+      <div class="grid grid-cols-[1fr_7rem] gap-3">
+        <div hlmField>
+          <label hlmFieldLabel for="rack-site">Site</label>
+          <input hlmInput id="rack-site" name="site" required list="rack-sites" [value]="siteName()" (input)="siteName.set($any($event.target).value)" />
+          <datalist id="rack-sites">
+            @for (item of sites(); track item.name) {
+              <option [value]="item.name"></option>
+            }
+          </datalist>
+        </div>
+        <div hlmField>
+          <label hlmFieldLabel for="rack-height">Height (U)</label>
+          <input hlmInput id="rack-height" name="height_u" type="number" min="1" required [value]="height()" (input)="height.set($any($event.target).value)" />
+        </div>
       </div>
       @if (formError()) {
         <p hlmFieldError>{{ formError() }}</p>
       }
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-        <button hlmBtn type="submit">Save</button>
+        <button hlmBtn type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Add rack' }}</button>
       </hlm-dialog-footer>
     </form>
   </hlm-dialog-content>
@@ -73,6 +132,6 @@
   [open]="pendingDelete() !== null"
   (openChange)="!$event && pendingDelete.set(null)"
   title="Delete rack"
-  [description]="'Delete ' + (pendingDelete()?.name ?? 'this rack') + '.'"
+  [description]="'Delete ' + (pendingDelete()?.name ?? 'this rack') + ' and its layout. The devices themselves are kept.'"
   (confirmed)="confirmDelete()"
 />

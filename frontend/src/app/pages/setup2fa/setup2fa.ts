@@ -1,15 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { Api, errorMessage } from '../../core/api';
 import { Session } from '../../core/session';
+import { AuthLayout } from '../../shared/auth-layout';
 
 @Component({
   selector: 'app-setup2fa',
-  imports: [HlmButtonImports, HlmCardImports, HlmFieldImports, HlmInputImports],
+  imports: [AuthLayout, HlmButtonImports, HlmFieldImports, HlmInputImports],
   templateUrl: './setup2fa.html',
 })
 export class Setup2fa {
