@@ -13,6 +13,8 @@ COPY . .
 RUN CGO_ENABLED=0 go build -o /out/ipam ./cmd/ipam
 
 FROM alpine:latest
+# Pick up security fixes published since the base image was built.
+RUN apk upgrade --no-cache
 RUN apk add --no-cache ca-certificates \
 	&& adduser -D -H -u 65532 -s /sbin/nologin nonroot
 WORKDIR /app
