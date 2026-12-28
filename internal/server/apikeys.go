@@ -22,7 +22,7 @@ type apiKeyRow struct {
 
 func (s *Server) listAPIKeys(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.db.QueryContext(r.Context(), `
-		SELECT k.id, k.name, k.token, k.role_id, r.name, k.created_at
+		SELECT k.id, k.name, k.hint, k.role_id, r.name, k.created_at
 		FROM ApiKey k
 		LEFT JOIN Role r ON k.role_id = r.id
 		ORDER BY k.name`)
@@ -34,17 +34,17 @@ func (s *Server) listAPIKeys(w http.ResponseWriter, r *http.Request) {
 	keys := []apiKeyRow{}
 	for rows.Next() {
 		var row apiKeyRow
-		var token string
+		var hint sql.NullString
 		var roleID sql.NullInt64
 		var roleName sql.NullString
 		var created time.Time
-		if err := rows.Scan(&row.ID, &row.Name, &token, &roleID, &roleName, &created); err != nil {
+		if err := rows.Scan(&row.ID, &row.Name, &hint, &roleID, &roleName, &created); err != nil {
 			s.internal(w, err)
 			return
 		}
 		row.RoleID = intPtr(roleID)
 		row.RoleName = strPtr(roleName)
-		row.Hint = keyHint(token)
+		row.Hint = hint.String
 		row.CreatedAt = created.UTC().Format(time.RFC3339)
 		keys = append(keys, row)
 	}
@@ -92,7 +92,8 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	user := userFrom(r.Context())
 	var id int64
 	err = s.withTx(r.Context(), func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(r.Context(), `INSERT INTO ApiKey (name, token, role_id) VALUES (?, ?, ?)`, name, token, roleID)
+		res, err := tx.ExecContext(r.Context(), `INSERT INTO ApiKey (name, token, hint, role_id) VALUES (?, ?, ?, ?)`,
+			name, auth.HashAPIKey(token), auth.APIKeyHint(token), roleID)
 		if err != nil {
 			return err
 		}
@@ -161,7 +162,8 @@ func (s *Server) regenerateAPIKey(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(r.Context(), `UPDATE ApiKey SET token = ? WHERE id = ?`, token, id); err != nil {
+		if _, err := tx.ExecContext(r.Context(), `UPDATE ApiKey SET token = ?, hint = ? WHERE id = ?`,
+			auth.HashAPIKey(token), auth.APIKeyHint(token), id); err != nil {
 			return err
 		}
 		return ipam.AddAudit(r.Context(), tx, actorID(user), "regenerate_api_key", "Regenerated API key '"+name+"'", nil)
@@ -221,11 +223,4 @@ func (s *Server) apiKeyInput(w http.ResponseWriter, body map[string]any) (string
 		return "", 0, false
 	}
 	return name, roleID, true
-}
-
-func keyHint(token string) string {
-	if len(token) <= 4 {
-		return "••••"
-	}
-	return "••••" + token[len(token)-4:]
 }

@@ -7,7 +7,7 @@
 - `MYSQL_USER`: Database user (default: user)
 - `MYSQL_PASSWORD`: Database password (default: password)
 - `MYSQL_DATABASE`: Database name (default: ipam)
-- `SECRET_KEY`: Session signing key (**REQUIRED in production!**)
+- `SECRET_KEY`: Session signing key (**required**; IPAM will not start if it is unset or left as `changeme` or `your_secret_key`)
 - `PORT`: HTTP port (default: 5000)
 - `NAME`: Organisation name displayed in header (default: none, shown as IPAM)
 - `LOGO_PNG`: URL or path to organisation logo (default: JDB-NET logo)
@@ -163,7 +163,7 @@ Programmatic access uses **`/api/v3`**. `/api/v2` still works and is served as v
 - `Authorization: Bearer <api_key>` header
 - `?api_key=<api_key>` query parameter
 
-A key runs with the permissions of the role you assigned when you created or edited it. The secret is shown only when the key is created or regenerated.
+A key runs with the permissions of the role you assigned when you created or edited it. The secret is shown only when the key is created or regenerated, and only its SHA-256 hash is stored.
 
 Full endpoint reference: [API.md](API.md)
 
@@ -260,7 +260,7 @@ spec:
 ## Security Notes
 
 - **CHANGE THE DEFAULT ADMIN PASSWORD** immediately after first login
-- **CHANGE THE SECRET_KEY** in production - use a strong random string (e.g., `openssl rand -hex 32`)
+- Set `SECRET_KEY` to a strong random string (e.g., `openssl rand -hex 32`). Changing it signs everyone out
 - Use strong passwords for database access
 - Ensure database connections are secured (consider SSL/TLS for MySQL connections)
 - Review audit logs regularly for unauthorized changes
@@ -288,6 +288,7 @@ For MySQL or MariaDB:
 ### Application Not Starting
 
 - Check container logs: `docker logs ipam`
+- `SECRET_KEY must be set`: set it to a long random value, from `openssl rand -hex 32`
 - Verify all required environment variables are set
 - Ensure port 5000 is not already in use
 - With MySQL or MariaDB, check that the server is reachable

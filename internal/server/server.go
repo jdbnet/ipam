@@ -296,7 +296,7 @@ func (s *Server) authenticate(r *http.Request) (*currentUser, error) {
 func (s *Server) userFromAPIKey(ctx context.Context, key string) (*currentUser, error) {
 	var name string
 	var roleID sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `SELECT name, role_id FROM ApiKey WHERE token = ?`, key).Scan(&name, &roleID)
+	err := s.db.QueryRowContext(ctx, `SELECT name, role_id FROM ApiKey WHERE token = ?`, auth.HashAPIKey(key)).Scan(&name, &roleID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

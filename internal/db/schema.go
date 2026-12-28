@@ -164,7 +164,13 @@ func Init(ctx context.Context, database *sql.DB) error {
 	if err := runV2Migrations(ctx, database); err != nil {
 		return err
 	}
-	return migrateAPIKeys(ctx, database)
+	if err := migrateAPIKeys(ctx, database); err != nil {
+		return err
+	}
+	if err := addColumn(ctx, database, "ApiKey", "hint", "ALTER TABLE ApiKey ADD COLUMN hint VARCHAR(16) DEFAULT NULL"); err != nil {
+		return err
+	}
+	return hashAPIKeys(ctx, database)
 }
 
 func ensureUserColumns(ctx context.Context, database *sql.DB) error {
@@ -444,6 +450,39 @@ var indexes = []struct{ name, table, cols string }{
 	{"idx_customfield_entity_type", "CustomFieldDefinition", "entity_type"},
 	{"idx_customfield_field_key", "CustomFieldDefinition", "field_key"},
 	{"idx_customfield_entity_order", "CustomFieldDefinition", "entity_type, display_order"},
+}
+
+// hashAPIKeys replaces keys stored in plain text with their hashes. A row with
+// no hint has not been hashed; one statement sets both, so none is hashed twice.
+func hashAPIKeys(ctx context.Context, database *sql.DB) error {
+	rows, err := database.QueryContext(ctx, `SELECT id, token FROM ApiKey WHERE hint IS NULL`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	plain := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var token string
+		if err := rows.Scan(&id, &token); err != nil {
+			return err
+		}
+		plain[id] = token
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	for id, token := range plain {
+		if _, err := database.ExecContext(ctx, `UPDATE ApiKey SET token = ?, hint = ? WHERE id = ? AND hint IS NULL`,
+			auth.HashAPIKey(token), auth.APIKeyHint(token), id); err != nil {
+			return fmt.Errorf("hash api key: %w", err)
+		}
+	}
+	if len(plain) > 0 {
+		slog.Info("Hashed stored API keys", "count", len(plain))
+	}
+	return nil
 }
 
 func ensureIndexes(ctx context.Context, database *sql.DB) error {

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jdbnet/ipam/internal/auth"
 	"github.com/jdbnet/ipam/internal/config"
 	"github.com/jdbnet/ipam/internal/db"
 )
@@ -155,8 +156,82 @@ func TestDatabaseFlow(t *testing.T) {
 	call("PUT", "/api/v3/settings", `{"org_name":"Second"}`, 200)
 	contains(call("GET", "/api/v3/settings", "", 200), "Second")
 
-	contains(call("POST", "/api/v3/api-keys", `{"name":"ci","role_id":1}`, 201), "key")
-	contains(call("GET", "/api/v3/api-keys", "", 200), `"created_at":"2`)
+	// API keys are stored hashed, and only the key itself signs in.
+	withKey := func(key string, want int) {
+		t.Helper()
+		req, err := http.NewRequest("GET", server.URL+"/api/v3/devices", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-API-Key", key)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Fatalf("key %q: got %d, want %d", key, res.StatusCode, want)
+		}
+	}
+	newKey := func(data string) string {
+		t.Helper()
+		var out struct {
+			Key string `json:"api_key"`
+		}
+		if err := json.Unmarshal([]byte(data), &out); err != nil || out.Key == "" {
+			t.Fatalf("no key: %s", data)
+		}
+		return out.Key
+	}
+	stored := func(name string) string {
+		t.Helper()
+		var token string
+		if err := database.QueryRow(`SELECT token FROM ApiKey WHERE name = ?`, name).Scan(&token); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	reinit := func() {
+		t.Helper()
+		if err := db.Init(context.Background(), database); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := newKey(call("POST", "/api/v3/api-keys", `{"name":"ci","role_id":1}`, 201))
+	if stored("ci") != auth.HashAPIKey(key) {
+		t.Fatal("key is not stored hashed")
+	}
+	withKey(key, 200)
+	withKey(stored("ci"), 401)
+	contains(call("GET", "/api/v3/api-keys", "", 200), `"created_at":"2`, `"hint":"`+auth.APIKeyHint(key)+`"`)
+	next := newKey(call("POST", "/api/v3/api-keys/1/regenerate", "", 200))
+	withKey(key, 401)
+	withKey(next, 200)
+
+	// A key saved in plain text by an earlier version is hashed on start and keeps working.
+	if _, err := database.Exec(`INSERT INTO ApiKey (name, token, role_id) VALUES ('old', 'plain-old-key', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	reinit()
+	reinit()
+	if stored("old") != auth.HashAPIKey("plain-old-key") {
+		t.Fatal("old key was not hashed")
+	}
+	withKey("plain-old-key", 200)
+
+	// Version 1 kept keys on the user. Only MySQL installs can be that old.
+	if cfg.MySQLHost != "" {
+		for _, stmt := range []string{
+			`ALTER TABLE User ADD COLUMN api_key VARCHAR(255) DEFAULT NULL`,
+			`UPDATE User SET api_key = 'plain-user-key'`,
+		} {
+			if _, err := database.Exec(stmt); err != nil {
+				t.Fatal(err)
+			}
+		}
+		reinit()
+		withKey("plain-user-key", 200)
+	}
 
 	call("DELETE", "/api/v3/subnets/"+subnet, "", 200)
 	call("DELETE", "/api/v3/devices/"+device, "", 200)

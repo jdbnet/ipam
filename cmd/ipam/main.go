@@ -24,6 +24,10 @@ func main() {
 		os.Exit(2)
 	}
 	cfg := config.Load()
+	if err := cfg.CheckSecretKey(); err != nil {
+		slog.Error("invalid configuration", "err", err)
+		os.Exit(1)
+	}
 	database, err := db.Open(cfg)
 	if err != nil {
 		slog.Error("database connection failed", "err", err)

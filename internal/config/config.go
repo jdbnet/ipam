@@ -1,7 +1,7 @@
 package config
 
 import (
-	"log/slog"
+	"errors"
 	"net"
 	"os"
 	"strconv"
@@ -43,7 +43,7 @@ type Config struct {
 func Load() Config {
 	_ = godotenv.Load()
 	cfg := Config{
-		SecretKey: env("SECRET_KEY", "changeme"),
+		SecretKey: os.Getenv("SECRET_KEY"),
 		MySQLHost: strings.TrimSpace(os.Getenv("MYSQL_HOST")),
 		MySQLUser: env("MYSQL_USER", "user"),
 		MySQLPass: env("MYSQL_PASSWORD", "password"),
@@ -69,10 +69,17 @@ func Load() Config {
 	if _, err := strconv.Atoi(cfg.Port); err != nil || cfg.Port == "" {
 		cfg.Port = "5000"
 	}
-	if cfg.SecretKey == "changeme" {
-		slog.Warn("SECRET_KEY is the default; set a long random value before production use")
-	}
 	return cfg
+}
+
+// CheckSecretKey rejects a missing key and the values published in this
+// project, any of which would let anyone forge a session.
+func (c Config) CheckSecretKey() error {
+	switch strings.TrimSpace(c.SecretKey) {
+	case "", "changeme", "your_secret_key":
+		return errors.New("SECRET_KEY must be set to a long random value; generate one with: openssl rand -hex 32")
+	}
+	return nil
 }
 
 func env(key, fallback string) string {

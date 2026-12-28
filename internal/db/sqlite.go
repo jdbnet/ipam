@@ -199,6 +199,7 @@ var sqliteSchema = []string{
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		name TEXT NOT NULL COLLATE NOCASE,
 		token TEXT NOT NULL UNIQUE,
+		hint TEXT DEFAULT NULL,
 		role_id INTEGER REFERENCES Role(id) ON DELETE SET NULL,
 		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	)`,
@@ -216,5 +217,8 @@ func initSQLite(ctx context.Context, database *sql.DB) error {
 			return fmt.Errorf("schema: %w", err)
 		}
 	}
-	return seedAccess(ctx, database)
+	if err := seedAccess(ctx, database); err != nil {
+		return err
+	}
+	return hashAPIKeys(ctx, database)
 }

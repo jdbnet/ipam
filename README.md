@@ -142,7 +142,7 @@ copied between the two, so changing later starts from an empty database.
 | `MYSQL_PASSWORD` | With MySQL | Database password |
 | `MYSQL_DATABASE` | With MySQL | Database name |
 | `SQLITE_PATH` | No | SQLite database file (default `data/ipam.db`) |
-| `SECRET_KEY` | Yes | Session signing key. Use a long random string |
+| `SECRET_KEY` | Yes | Session signing key. Use a long random string, from `openssl rand -hex 32`. IPAM will not start without one |
 | `PORT` | No | HTTP port (default `5000`) |
 | `NAME` | No | Organisation name, copied into Settings if none is saved there |
 | `LOGO_PNG` | No | Logo URL or path, copied into Settings if none is saved there |
