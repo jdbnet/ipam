@@ -177,7 +177,7 @@ func CreateSubnet(ctx context.Context, q Querier, name, cidr, site string, vlanI
 		siteValue = site
 	}
 	var nextOrder int64
-	if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(sort_order), -1) + 1 FROM Subnet WHERE site <=> ?`, siteValue).Scan(&nextOrder); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(sort_order), -1) + 1 FROM Subnet WHERE site = ? OR (site IS NULL AND ? IS NULL)`, siteValue, siteValue).Scan(&nextOrder); err != nil {
 		return 0, err
 	}
 	var description any

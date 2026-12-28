@@ -13,6 +13,9 @@ import (
 )
 
 func Init(ctx context.Context, database *sql.DB) error {
+	if isSQLite(database) {
+		return initSQLite(ctx, database)
+	}
 	statements := []string{
 		`CREATE TABLE IF NOT EXISTS User (
 			id INTEGER PRIMARY KEY AUTO_INCREMENT,
@@ -414,36 +417,37 @@ func migrateAPIKeys(ctx context.Context, database *sql.DB) error {
 	return nil
 }
 
+var indexes = []struct{ name, table, cols string }{
+	{"idx_ipaddress_subnet_id", "IPAddress", "subnet_id"},
+	{"idx_ipaddress_hostname", "IPAddress", "hostname"},
+	{"idx_ipaddress_ip", "IPAddress", "ip"},
+	{"idx_ipaddress_subnet_hostname", "IPAddress", "subnet_id, hostname"},
+	{"idx_ipaddress_notes", "IPAddress", "notes(255)"},
+	{"idx_deviceipaddress_device_id", "DeviceIPAddress", "device_id"},
+	{"idx_deviceipaddress_ip_id", "DeviceIPAddress", "ip_id"},
+	{"idx_deviceipaddress_device_ip", "DeviceIPAddress", "device_id, ip_id"},
+	{"idx_auditlog_timestamp", "AuditLog", "timestamp"},
+	{"idx_auditlog_user_id", "AuditLog", "user_id"},
+	{"idx_auditlog_subnet_id", "AuditLog", "subnet_id"},
+	{"idx_auditlog_action", "AuditLog", "action"},
+	{"idx_auditlog_user_timestamp", "AuditLog", "user_id, timestamp"},
+	{"idx_auditlog_subnet_timestamp", "AuditLog", "subnet_id, timestamp"},
+	{"idx_subnet_site", "Subnet", "site"},
+	{"idx_subnet_site_name", "Subnet", "site, name"},
+	{"idx_devicetag_device_id", "DeviceTag", "device_id"},
+	{"idx_devicetag_tag_id", "DeviceTag", "tag_id"},
+	{"idx_dhcppool_subnet_id", "DHCPPool", "subnet_id"},
+	{"idx_rackdevice_rack_id", "RackDevice", "rack_id"},
+	{"idx_rackdevice_device_id", "RackDevice", "device_id"},
+	{"idx_rackdevice_rack_side", "RackDevice", "rack_id, side"},
+	{"idx_user_role_id", "User", "role_id"},
+	{"idx_customfield_entity_type", "CustomFieldDefinition", "entity_type"},
+	{"idx_customfield_field_key", "CustomFieldDefinition", "field_key"},
+	{"idx_customfield_entity_order", "CustomFieldDefinition", "entity_type, display_order"},
+}
+
 func ensureIndexes(ctx context.Context, database *sql.DB) error {
 	slog.Info("Creating database indexes for performance")
-	indexes := []struct{ name, table, cols string }{
-		{"idx_ipaddress_subnet_id", "IPAddress", "subnet_id"},
-		{"idx_ipaddress_hostname", "IPAddress", "hostname"},
-		{"idx_ipaddress_ip", "IPAddress", "ip"},
-		{"idx_ipaddress_subnet_hostname", "IPAddress", "subnet_id, hostname"},
-		{"idx_ipaddress_notes", "IPAddress", "notes(255)"},
-		{"idx_deviceipaddress_device_id", "DeviceIPAddress", "device_id"},
-		{"idx_deviceipaddress_ip_id", "DeviceIPAddress", "ip_id"},
-		{"idx_deviceipaddress_device_ip", "DeviceIPAddress", "device_id, ip_id"},
-		{"idx_auditlog_timestamp", "AuditLog", "timestamp"},
-		{"idx_auditlog_user_id", "AuditLog", "user_id"},
-		{"idx_auditlog_subnet_id", "AuditLog", "subnet_id"},
-		{"idx_auditlog_action", "AuditLog", "action"},
-		{"idx_auditlog_user_timestamp", "AuditLog", "user_id, timestamp"},
-		{"idx_auditlog_subnet_timestamp", "AuditLog", "subnet_id, timestamp"},
-		{"idx_subnet_site", "Subnet", "site"},
-		{"idx_subnet_site_name", "Subnet", "site, name"},
-		{"idx_devicetag_device_id", "DeviceTag", "device_id"},
-		{"idx_devicetag_tag_id", "DeviceTag", "tag_id"},
-		{"idx_dhcppool_subnet_id", "DHCPPool", "subnet_id"},
-		{"idx_rackdevice_rack_id", "RackDevice", "rack_id"},
-		{"idx_rackdevice_device_id", "RackDevice", "device_id"},
-		{"idx_rackdevice_rack_side", "RackDevice", "rack_id, side"},
-		{"idx_user_role_id", "User", "role_id"},
-		{"idx_customfield_entity_type", "CustomFieldDefinition", "entity_type"},
-		{"idx_customfield_field_key", "CustomFieldDefinition", "field_key"},
-		{"idx_customfield_entity_order", "CustomFieldDefinition", "entity_type, display_order"},
-	}
 	for _, index := range indexes {
 		var count int
 		if err := database.QueryRowContext(ctx, `

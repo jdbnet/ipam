@@ -22,6 +22,9 @@ COPY --from=build /out/ipam /app/ipam
 COPY openapi.json /app/openapi.json
 COPY static/swagger.html /app/static/swagger.html
 COPY --from=frontend /app/static/dist /app/static/dist
+# SQLite database, used when MYSQL_HOST is not set.
+RUN mkdir /app/data && chown nonroot:nonroot /app/data && chmod 700 /app/data
+VOLUME ["/app/data"]
 ARG VERSION=unknown
 ENV VERSION=${VERSION}
 EXPOSE 5000

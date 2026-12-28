@@ -2,7 +2,8 @@
 
 ### Environment Variables
 
-- `MYSQL_HOST`: MySQL/MariaDB host (default: localhost)
+- `MYSQL_HOST`: MySQL/MariaDB host, optionally with a port. SQLite is used when this is unset
+- `SQLITE_PATH`: SQLite database file (default: `data/ipam.db`)
 - `MYSQL_USER`: Database user (default: user)
 - `MYSQL_PASSWORD`: Database password (default: password)
 - `MYSQL_DATABASE`: Database name (default: ipam)
@@ -19,8 +20,28 @@ When SSO is enabled, the redirect URI is `{public base}/sso/callback`. Behind a 
 
 ### Database Setup
 
-The application automatically initializes the database schema on first run. Ensure the database and user exist with appropriate 
-permissions:
+The application creates the database schema on first run. It uses MySQL or MariaDB when `MYSQL_HOST` is set, and SQLite otherwise. 
+Data is not copied between the two.
+
+#### SQLite
+
+Nothing to set up. The database is `data/ipam.db`, relative to the working directory (`/app/data/ipam.db` in the container), 
+or the file named by `SQLITE_PATH`. In Docker, mount a volume at `/app/data`. The container runs as user `65532`, so a host 
+directory mounted there must be writable by that user; a named volume needs no changes.
+
+Keep the file on local storage, not a network share, and run one instance of IPAM against it.
+
+To back up, stop IPAM and copy the whole directory, including any `ipam.db-wal` and `ipam.db-shm` files:
+
+```bash
+docker stop ipam
+docker cp ipam:/app/data ./ipam-backup
+docker start ipam
+```
+
+#### MySQL or MariaDB
+
+Ensure the database and user exist with appropriate permissions:
 
 ```sql
 CREATE DATABASE ipam;
@@ -213,6 +234,29 @@ spec:
           value: "ipam"
 ```
 
+With SQLite instead, leave out the `MYSQL_` variables, mount a persistent volume at `/app/data` and use one replica. 
+Add this to the manifest so the container can write to the volume and updates never run two copies at once:
+
+```yaml
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  template:
+    spec:
+      securityContext:
+        fsGroup: 65532
+      containers:
+      - name: ipam
+        volumeMounts:
+        - name: data
+          mountPath: /app/data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: ipam-data
+```
+
 ## Security Notes
 
 - **CHANGE THE DEFAULT ADMIN PASSWORD** immediately after first login
@@ -229,6 +273,12 @@ spec:
 
 ### Database Connection Issues
 
+- `MYSQL_HOST is not set`: set it to use MySQL, or remove the other `MYSQL_` variables to use SQLite
+- An empty IPAM after an update: check `MYSQL_HOST` is still set, or that the SQLite volume is still mounted at `/app/data`
+- SQLite `permission denied`: the data directory must be writable by the user IPAM runs as (`65532` in the container)
+
+For MySQL or MariaDB:
+
 - Ensure MySQL/MariaDB is running and accessible from the container
 - Check database credentials in environment variables
 - Verify database and user exist with proper permissions
@@ -240,7 +290,7 @@ spec:
 - Check container logs: `docker logs ipam`
 - Verify all required environment variables are set
 - Ensure port 5000 is not already in use
-- Check that MySQL/MariaDB is reachable
+- With MySQL or MariaDB, check that the server is reachable
 
 ### Subnet or IP Not Appearing
 

@@ -29,27 +29,33 @@ type Config struct {
 	MySQLPass string
 	MySQLDB   string
 	MySQLAddr string
-	Port      string
-	Version   string
-	OrgName   string
-	OrgLogo   string
-	Root      string
-	SSO       SSO
+	// MySQLSettings is true when any of the MySQL user, password or database is set.
+	MySQLSettings bool
+	SQLitePath    string
+	Port          string
+	Version       string
+	OrgName       string
+	OrgLogo       string
+	Root          string
+	SSO           SSO
 }
 
 func Load() Config {
 	_ = godotenv.Load()
 	cfg := Config{
 		SecretKey: env("SECRET_KEY", "changeme"),
-		MySQLHost: env("MYSQL_HOST", "localhost"),
+		MySQLHost: strings.TrimSpace(os.Getenv("MYSQL_HOST")),
 		MySQLUser: env("MYSQL_USER", "user"),
 		MySQLPass: env("MYSQL_PASSWORD", "password"),
 		MySQLDB:   env("MYSQL_DATABASE", "ipam"),
-		Port:      env("PORT", "5000"),
-		Version:   env("VERSION", "unknown"),
-		OrgName:   strings.TrimSpace(os.Getenv("NAME")),
-		OrgLogo:   strings.TrimSpace(os.Getenv("LOGO_PNG")),
-		Root:      findRoot(),
+		MySQLSettings: os.Getenv("MYSQL_USER") != "" || os.Getenv("MYSQL_PASSWORD") != "" ||
+			os.Getenv("MYSQL_DATABASE") != "",
+		SQLitePath: env("SQLITE_PATH", "data/ipam.db"),
+		Port:       env("PORT", "5000"),
+		Version:    env("VERSION", "unknown"),
+		OrgName:    strings.TrimSpace(os.Getenv("NAME")),
+		OrgLogo:    strings.TrimSpace(os.Getenv("LOGO_PNG")),
+		Root:       findRoot(),
 		SSO: SSO{
 			Enabled:      strings.EqualFold(os.Getenv("SSO_ENABLED"), "true"),
 			Issuer:       os.Getenv("SSO_ISSUER_URL"),
@@ -57,7 +63,9 @@ func Load() Config {
 			ClientSecret: os.Getenv("SSO_CLIENT_SECRET"),
 		},
 	}
-	cfg.MySQLAddr = mysqlAddr(cfg.MySQLHost)
+	if cfg.MySQLHost != "" {
+		cfg.MySQLAddr = mysqlAddr(cfg.MySQLHost)
+	}
 	if _, err := strconv.Atoi(cfg.Port); err != nil || cfg.Port == "" {
 		cfg.Port = "5000"
 	}
@@ -75,10 +83,6 @@ func env(key, fallback string) string {
 }
 
 func mysqlAddr(host string) string {
-	host = strings.TrimSpace(host)
-	if host == "" {
-		host = "localhost"
-	}
 	if strings.HasPrefix(host, "[") {
 		if _, _, err := net.SplitHostPort(host); err == nil {
 			return host

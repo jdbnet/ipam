@@ -30,9 +30,7 @@ func GetSetting(ctx context.Context, q Querier, key string) (string, error) {
 }
 
 func SetSetting(ctx context.Context, q Querier, key, value string) error {
-	_, err := q.ExecContext(ctx, `
-		INSERT INTO Setting (setting_key, value) VALUES (?, ?)
-		ON DUPLICATE KEY UPDATE value = ?`, key, value, value)
+	_, err := q.ExecContext(ctx, `REPLACE INTO Setting (setting_key, value) VALUES (?, ?)`, key, value)
 	return err
 }
 

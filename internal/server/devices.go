@@ -74,8 +74,8 @@ func (s *Server) listDevices(w http.ResponseWriter, r *http.Request) {
 			JOIN DeviceIPAddress dia ON d.id = dia.device_id
 			JOIN IPAddress ip ON dia.ip_id = ip.id
 			JOIN Subnet s ON ip.subnet_id = s.id
-			WHERE s.site <=> ?
-			ORDER BY d.name`, siteValue)
+			WHERE s.site = ? OR (s.site IS NULL AND ? IS NULL)
+			ORDER BY d.name`, siteValue, siteValue)
 	default:
 		rows, err = s.db.QueryContext(r.Context(), `SELECT id, name, description FROM Device ORDER BY name`)
 	}

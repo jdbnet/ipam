@@ -7,7 +7,7 @@ import (
 )
 
 func AddAudit(ctx context.Context, q Querier, userID *int64, action, details string, subnetID *int64) error {
-	ts := time.Now().UTC().Truncate(time.Second)
+	ts := FormatTimestamp(time.Now())
 	var detail any
 	if details != "" {
 		detail = details

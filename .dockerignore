@@ -43,3 +43,6 @@ logs/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local SQLite database
+/data/

@@ -20,7 +20,7 @@
 
 Manage subnets, IP assignments, DHCP pools, devices, and rack layout from 
 a single web interface. Built with Go and Angular, deployable with a single 
-Docker Compose file.
+Docker Compose file, on SQLite or MySQL/MariaDB.
 
 <p align="center">
   <img src="img/screenshots/tour.webp" alt="A tour of IPAM: overview, subnets, addresses, devices and rack layout" />
@@ -82,6 +82,27 @@ Click any screenshot to see it full size. All data shown is made up.
 
 ## Quick start
 
+With the built-in SQLite database, no database server is needed:
+
+```yaml
+services:
+  ipam:
+    image: ghcr.io/jdbnet/ipam:latest
+    container_name: ipam
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - SECRET_KEY=your_secret_key        # generate with: openssl rand -hex 32
+    volumes:
+      - ipam-data:/app/data
+
+volumes:
+  ipam-data:
+```
+
+To use MySQL or MariaDB instead, set `MYSQL_HOST`:
+
 ```yaml
 services:
   ipam:
@@ -96,20 +117,31 @@ services:
       - MYSQL_PASSWORD=your_password
       - MYSQL_DATABASE=ipam
       - SECRET_KEY=your_secret_key        # generate with: openssl rand -hex 32
-      - PORT=5000
 ```
 
-A MySQL or MariaDB database is required. The schema is created automatically 
-on first run. Log in with `admin@example.com` / `password` and change the password immediately.
+The schema is created automatically on first run. Log in with 
+`admin@example.com` / `password` and change the password immediately.
+
+## Database
+
+`MYSQL_HOST` decides which database is used:
+
+- **Set** - MySQL or MariaDB. Create the database and user first; see [HELP.md](HELP.md#database-setup).
+- **Not set** - SQLite, stored at `data/ipam.db` (`/app/data/ipam.db` in the container). Keep it on a volume.
+
+If `MYSQL_USER`, `MYSQL_PASSWORD` or `MYSQL_DATABASE` is set without `MYSQL_HOST`, 
+IPAM refuses to start rather than create an empty SQLite database. Data is not 
+copied between the two, so changing later starts from an empty database.
 
 ## Environment variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `MYSQL_HOST` | Yes | Database host |
-| `MYSQL_USER` | Yes | Database user |
-| `MYSQL_PASSWORD` | Yes | Database password |
-| `MYSQL_DATABASE` | Yes | Database name |
+| `MYSQL_HOST` | No | MySQL/MariaDB host, optionally with a port. Leave unset to use SQLite |
+| `MYSQL_USER` | With MySQL | Database user |
+| `MYSQL_PASSWORD` | With MySQL | Database password |
+| `MYSQL_DATABASE` | With MySQL | Database name |
+| `SQLITE_PATH` | No | SQLite database file (default `data/ipam.db`) |
 | `SECRET_KEY` | Yes | Session signing key. Use a long random string |
 | `PORT` | No | HTTP port (default `5000`) |
 | `NAME` | No | Organisation name, copied into Settings if none is saved there |

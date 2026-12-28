@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
+
+	"github.com/jdbnet/ipam/internal/ipam"
 )
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
@@ -75,8 +78,8 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows.Close()
-	actRows, err := s.db.QueryContext(r.Context(), `
-		SELECT timestamp FROM AuditLog WHERE timestamp >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR)`)
+	actRows, err := s.db.QueryContext(r.Context(), `SELECT timestamp FROM AuditLog WHERE timestamp >= ?`,
+		ipam.FormatTimestamp(time.Now().Add(-24*time.Hour)))
 	if err != nil {
 		s.internal(w, err)
 		return

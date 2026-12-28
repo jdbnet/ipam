@@ -3,14 +3,28 @@ package db
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/jdbnet/ipam/internal/config"
 )
 
+// Open connects to MySQL when a host is configured, and otherwise opens a SQLite file.
 func Open(cfg config.Config) (*sql.DB, error) {
+	if cfg.MySQLHost == "" {
+		// Starting an empty SQLite database here would hide a mistake in the MySQL settings.
+		if cfg.MySQLSettings {
+			return nil, errors.New("MYSQL_HOST is not set; set it to use MySQL, or remove the other MYSQL_ variables to use SQLite")
+		}
+		database, err := openSQLite(cfg.SQLitePath)
+		if err == nil {
+			slog.Info("using SQLite", "path", cfg.SQLitePath)
+		}
+		return database, err
+	}
 	dsn := mysql.Config{
 		User:                 cfg.MySQLUser,
 		Passwd:               cfg.MySQLPass,
