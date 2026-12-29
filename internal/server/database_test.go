@@ -120,6 +120,7 @@ func TestDatabaseFlow(t *testing.T) {
 	call("POST", "/api/v3/devices/"+device+"/ips", `{"ip_id":`+ipID(subnet, "192.0.2.10")+`}`, 201)
 	call("POST", "/api/v3/subnets/"+subnet+"/dhcp", `{"pools":[{"start_ip":"192.0.2.100","end_ip":"192.0.2.110","excluded_ips":["192.0.2.105"]}]}`, 200)
 	call("POST", "/api/v3/subnets/"+subnet+"/dhcp", `{"pools":[{"start_ip":"192.0.2.100","end_ip":"192.0.2.120"}]}`, 200)
+	call("POST", "/api/v3/subnets/"+subnet+"/dhcp", `{"pools":[{"start_ip":"192.0.2.120","end_ip":"192.0.2.100"}]}`, 400)
 
 	tag := created("/api/v3/tags", `{"name":"core","color":"#112233"}`)
 	call("POST", "/api/v3/tags", `{"name":"CORE"}`, 400)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -136,6 +137,10 @@ func ConfigureDHCP(ctx context.Context, q Querier, subnetID int64, start, end, e
 	rows.Close()
 	if !containsIP(all, start) || !containsIP(all, end) {
 		return nil, E(400, "Start and End IP must be within the subnet.")
+	}
+	// all is in address order, so a later start means a reversed range.
+	if slices.Index(all, start) > slices.Index(all, end) {
+		return nil, E(400, "Start IP must not be after End IP.")
 	}
 	if _, err := q.ExecContext(ctx, `UPDATE IPAddress SET hostname=NULL WHERE subnet_id=? AND hostname='DHCP'`, subnetID); err != nil {
 		return nil, err
