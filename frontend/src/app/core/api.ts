@@ -411,7 +411,13 @@ export class Api {
   }
 
   setDhcp(subnetId: number, body: { start_ip: string; end_ip: string; excluded_ips?: string }) {
-    return this.post(`/api/v3/subnets/${subnetId}/dhcp`, body);
+    const excluded_ips = (body.excluded_ips ?? '')
+      .split(',')
+      .map((ip) => ip.trim())
+      .filter(Boolean);
+    return this.post(`/api/v3/subnets/${subnetId}/dhcp`, {
+      pools: [{ start_ip: body.start_ip.trim(), end_ip: body.end_ip.trim(), excluded_ips }],
+    });
   }
 
   private get<T>(url: string, query?: Record<string, string | number | undefined>) {
