@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth-guard';
+import { unsavedGuard } from './shared/unsaved';
 
 export const routes: Routes = [
   {
@@ -41,6 +42,7 @@ export const routes: Routes = [
       },
       {
         path: 'subnets/:id',
+        canDeactivate: [unsavedGuard],
         loadComponent: () => import('./pages/subnet-detail/subnet-detail').then((m) => m.SubnetDetail),
       },
       {
@@ -49,6 +51,7 @@ export const routes: Routes = [
       },
       {
         path: 'devices/:id',
+        canDeactivate: [unsavedGuard],
         loadComponent: () => import('./pages/device-detail/device-detail').then((m) => m.DeviceDetail),
       },
       {

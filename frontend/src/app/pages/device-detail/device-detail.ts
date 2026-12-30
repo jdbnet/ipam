@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -28,6 +28,7 @@ import { Confirm } from '../../shared/confirm';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
 import { FieldValues } from '../../shared/field-values';
+import { Unsaved } from '../../shared/unsaved';
 import { MonoCell } from '../devices/device-cells';
 import { CellLink, Empty, RowMenu, TagChip, type RowAction } from '../../shared/kit';
 
@@ -56,6 +57,7 @@ interface HistoryItem {
     Confirm,
     Empty,
     FieldValues,
+    Unsaved,
     TagChip,
     AddressPicker,
   ],
@@ -72,6 +74,9 @@ export class DeviceDetail {
   private readonly router = inject(Router);
   private readonly page = inject(PageTitle);
 
+  readonly unsaved = viewChild(Unsaved);
+  private readonly fieldValues = viewChild(FieldValues);
+  readonly hasUnsaved = computed(() => this.dirty() || !!this.fieldValues()?.dirty());
   readonly loading = signal(true);
   readonly error = signal('');
   readonly device = signal<Device | null>(null);
@@ -237,6 +242,8 @@ export class DeviceDetail {
     if (!device) return;
     try {
       await this.api.deleteDevice(device.id);
+      // Nothing left to lose.
+      this.resetForm();
       toast.success(`${device.name} deleted`);
       await this.router.navigate(['/devices']);
     } catch (err) {

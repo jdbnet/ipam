@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -35,7 +35,9 @@ import { Session } from '../../core/session';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
 import { FieldValues } from '../../shared/field-values';
+import { Unsaved } from '../../shared/unsaved';
 import { Count, Empty, Meter, RowMenu, type RowAction, Search, StatCard, Status, usageTone } from '../../shared/kit';
+import { MonoCell } from '../devices/device-cells';
 import { HostnameCell } from './hostname-cell';
 
 type AddressFilter = 'all' | 'used' | 'free' | 'dhcp';
@@ -64,6 +66,7 @@ const isUsed = (ip: SubnetIp) => !!ip.hostname || !!ip.device_id;
     DataTable,
     Empty,
     FieldValues,
+    Unsaved,
     Meter,
     Search,
     StatCard,
@@ -92,6 +95,9 @@ export class SubnetDetail {
   private readonly router = inject(Router);
   private readonly title = inject(PageTitle);
 
+  readonly unsaved = viewChild(Unsaved);
+  private readonly fieldValues = viewChild(FieldValues);
+  readonly hasUnsaved = computed(() => !!this.fieldValues()?.dirty());
   readonly loading = signal(true);
   readonly error = signal('');
   readonly subnet = signal<Subnet | null>(null);
@@ -165,7 +171,8 @@ export class SubnetDetail {
       col.accessor('ip', {
         header: 'Address',
         sortFn: 'alphanumeric',
-        meta: { className: 'font-mono sm:w-40' },
+        meta: { className: 'sm:w-44' },
+        cell: ({ getValue }) => flexRenderComponent(MonoCell, { inputs: { text: getValue() } }),
       }),
       col.accessor((row) => row.hostname ?? '', {
         id: 'hostname',

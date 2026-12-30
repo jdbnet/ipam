@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import type { Tag } from '../../core/models';
+import { CopyButton } from '../../shared/copy-button';
 import { TagChip } from '../../shared/kit';
 
 /** A row (or header) selection checkbox for the devices table. */
@@ -27,9 +28,11 @@ export class SelectCell {
 /** First address in mono, then "+n" for the rest. */
 @Component({
   selector: 'app-addresses-cell',
+  imports: [CopyButton],
   template: `
     @if (addresses().length) {
       <span class="font-mono text-sm">{{ addresses()[0] }}</span>
+      <app-copy class="ms-1 align-middle" [text]="addresses()[0]" />
       @if (addresses().length > 1) {
         <span class="text-subtle ms-1.5 text-xs tabular-nums" [title]="addresses().slice(1).join(', ')">+{{ addresses().length - 1 }}</span>
       }
@@ -79,7 +82,9 @@ export class TagsCell {
 /** Monospace text, for addresses. */
 @Component({
   selector: 'app-mono-cell',
-  template: `<span class="font-mono text-sm">{{ text() }}</span>`,
+  imports: [CopyButton],
+  host: { class: 'flex items-center gap-1' },
+  template: `<span class="font-mono text-sm">{{ text() }}</span><app-copy [text]="text()" />`,
 })
 export class MonoCell {
   readonly text = input('');

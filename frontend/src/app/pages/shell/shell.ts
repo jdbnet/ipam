@@ -1,5 +1,5 @@
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -199,6 +199,12 @@ export class Shell {
   });
 
   constructor() {
+    // "Servers · IPAM", so tabs and history can be told apart.
+    effect(() => {
+      document.title = `${this.page.detail() || this.section().label} · ${this.session.productName()}`;
+    });
+    inject(DestroyRef).onDestroy(() => (document.title = this.session.productName()));
+
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),

@@ -216,4 +216,6 @@
     [description]="'Delete ' + device.name + '? Its addresses are released and it is removed from any rack.'"
     (confirmed)="confirmDelete()"
   />
+
+  <app-unsaved [dirty]="hasUnsaved()" />
 }
