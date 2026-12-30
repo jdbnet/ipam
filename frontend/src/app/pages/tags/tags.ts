@@ -10,6 +10,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { Tag } from '../../core/models';
+import { queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { ColorPicker } from '../../shared/color-picker';
 import { Confirm } from '../../shared/confirm';
@@ -75,6 +76,8 @@ export class Tags {
   readonly tags = signal<Tag[]>([]);
   readonly counts = signal<Record<number, number>>({});
   readonly query = signal('');
+  readonly page = signal(1);
+  readonly sort = signal('');
   readonly dialogOpen = signal(false);
   readonly editing = signal<Tag | null>(null);
   readonly name = signal('');
@@ -139,6 +142,11 @@ export class Tags {
   });
 
   constructor() {
+    queryState({
+      q: queryParam(this.query, ''),
+      sort: queryParam(this.sort, ''),
+      page: queryParam(this.page, 1),
+    });
     void this.load().then(() => {
       if (this.route.snapshot.queryParamMap.get('new') && this.session.can('add_tag')) this.openCreate();
     });

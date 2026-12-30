@@ -95,6 +95,8 @@
     [data]="rows()"
     label="Subnet capacity"
     one="subnet"
+    [(page)]="page"
+    [(sort)]="sort"
     [resetKey]="tab() + '|' + query()"
     emptyIcon="lucideNetwork"
     [emptyTitle]="tab() === 'attention' && !query() ? 'Nothing needs attention' : 'No subnets match'"

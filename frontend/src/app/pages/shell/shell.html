@@ -207,7 +207,7 @@
           <hlm-command-group>
             <div hlmCommandGroupLabel>Addresses</div>
             @for (item of results().ips; track item.id) {
-              <button hlmCommandItem [value]="hit + 'ip ' + item.id" type="button" (selected)="go(['/subnets', item.subnet_id])">
+              <button hlmCommandItem [value]="hit + 'ip ' + item.id" type="button" (selected)="go(['/subnets', item.subnet_id], { q: item.ip })">
                 <ng-icon name="lucideMapPin" aria-hidden="true" />
                 <span class="font-mono">{{ item.ip }}</span>
                 @if (item.hostname) {

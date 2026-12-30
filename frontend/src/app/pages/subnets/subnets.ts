@@ -24,6 +24,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { Subnet } from '../../core/models';
+import { queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
 import { DataTable } from '../../shared/data-table/data-table';
@@ -229,18 +230,17 @@ export class Subnets {
 
   constructor() {
     const params = this.route.snapshot.queryParamMap;
-    const site = params.get('site');
-    if (site) this.tab.set(site);
+    queryState({
+      site: queryParam(this.tab, ALL),
+      q: queryParam(this.query, ''),
+      sort: queryParam(this.sort, ''),
+      page: queryParam(this.page, 1),
+    });
     void this.load().then(() => {
       if (params.get('new') && this.session.can('add_subnet')) this.openCreate();
       const edit = this.items().find((item) => item.id === Number(params.get('edit')));
       if (edit && this.session.can('edit_subnet')) this.openEdit(edit);
     });
-  }
-
-  selectTab(tab: string): void {
-    this.tab.set(tab);
-    void this.router.navigate([], { queryParams: { site: tab === ALL ? null : tab, new: null, edit: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   openCreate(): void {

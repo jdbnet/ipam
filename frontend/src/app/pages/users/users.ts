@@ -17,6 +17,7 @@ import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table
 import { NgScrollbarModule } from 'ngx-scrollbar';
 import { Api, errorMessage } from '../../core/api';
 import type { PermissionRow, RoleRow, UserRow } from '../../core/models';
+import { queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
 import { DataTable } from '../../shared/data-table/data-table';
@@ -291,6 +292,10 @@ export class Users {
   readonly plural = plural;
 
   constructor() {
+    queryState({
+      show: queryParam(this.tab, 'users'),
+      q: queryParam(this.query, ''),
+    });
     void this.load().then(() => {
       if (this.route.snapshot.queryParamMap.get('new') && this.session.can('manage_users')) this.openAddUser();
     });

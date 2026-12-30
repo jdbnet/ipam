@@ -2,7 +2,7 @@
   <div class="flex flex-wrap items-center gap-2">
     <app-search placeholder="Search name or IP" [(value)]="query" />
     <label class="sr-only" for="tag-filter">Filter by tag</label>
-    <hlm-select [value]="tagFilter()" (valueChange)="filterTag($any($event) ?? '')" [itemToString]="tagFilterText">
+    <hlm-select [value]="tagFilter()" (valueChange)="tagFilter.set($any($event) ?? '')" [itemToString]="tagFilterText">
       <hlm-select-trigger size="sm" class="w-44" buttonId="tag-filter">
         <hlm-select-value placeholder="All tags" />
       </hlm-select-trigger>

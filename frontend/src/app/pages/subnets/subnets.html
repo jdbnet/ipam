@@ -36,7 +36,7 @@
 
 <div class="flex flex-wrap items-center justify-between gap-3">
   <div class="flex min-w-0 flex-wrap items-center gap-2">
-    <div hlmTabs [tab]="tab()" (tabActivated)="selectTab($event)" class="min-w-0">
+    <div hlmTabs [tab]="tab()" (tabActivated)="tab.set($event)" class="min-w-0">
       <div hlmTabsList aria-label="Site" class="max-w-full">
         <button [hlmTabsTrigger]="all" type="button">All <app-count [value]="items().length" /></button>
         @for (group of groups(); track group.site) {

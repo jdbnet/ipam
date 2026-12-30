@@ -10,6 +10,7 @@ import { scalePoint } from '@tanstack/charts/scales/point';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import { parseApiTimestamp } from '../../core/datetime';
+import { queryParam, queryState } from '../../core/query-state';
 import type { DashboardStats, SubnetOverview } from '../../core/models';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
@@ -76,6 +77,8 @@ export class Dashboard {
   readonly loadedAt = signal(0);
   readonly tab = signal<'all' | 'attention'>('all');
   readonly query = signal('');
+  readonly page = signal(1);
+  readonly sort = signal('');
 
   // ---- KPI: usage
   readonly usageTone = computed(() => usageTone(this.stats()?.utilization_percent ?? 0));
@@ -192,6 +195,12 @@ export class Dashboard {
   readonly Math = Math;
 
   constructor() {
+    queryState({
+      show: queryParam(this.tab, 'all'),
+      q: queryParam(this.query, ''),
+      sort: queryParam(this.sort, ''),
+      page: queryParam(this.page, 1),
+    });
     void this.load();
   }
 

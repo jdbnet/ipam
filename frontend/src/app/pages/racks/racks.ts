@@ -21,6 +21,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { Api, errorMessage } from '../../core/api';
 import type { Rack } from '../../core/models';
+import { queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
 import { Count, Empty, Meter, RowMenu, Search, StatCard, Status, plural, usageTone, type RowAction } from '../../shared/kit';
@@ -106,6 +107,10 @@ export class Racks {
   readonly tone = usageTone;
 
   constructor() {
+    queryState({
+      site: queryParam(this.site, 'all'),
+      q: queryParam(this.query, ''),
+    });
     void this.load();
     if (this.route.snapshot.queryParamMap.get('new') && this.session.can('add_rack')) {
       this.openCreate();

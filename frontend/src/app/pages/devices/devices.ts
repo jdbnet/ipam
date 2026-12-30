@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideExternalLink, lucideListPlus, lucidePlus, lucideServer, lucideTag, lucideTrash2, lucideX } from '@ng-icons/lucide';
@@ -13,6 +13,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { Device, Subnet, Tag } from '../../core/models';
+import { queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
 import { DataTable } from '../../shared/data-table/data-table';
@@ -210,8 +211,23 @@ export class Devices {
   });
 
   constructor() {
+    queryState({
+      q: queryParam(this.query, ''),
+      tag: queryParam(this.tagFilter, ''),
+      sort: queryParam(this.sort, ''),
+      page: queryParam(this.page, 1),
+    });
+    let shownTag = this.tagFilter();
+    effect(() => {
+      const tag = this.tagFilter();
+      if (tag === shownTag) return;
+      shownTag = tag;
+      untracked(() => {
+        this.selected.set([]);
+        void this.reload();
+      });
+    });
     const params = this.route.snapshot.queryParamMap;
-    this.tagFilter.set(params.get('tag') ?? '');
     const subnet = Number(params.get('subnet'));
     this.returnTo = safeSubnetReturn(params.get('return'));
     void this.load().then(async () => {
@@ -227,13 +243,6 @@ export class Devices {
     const closing = this.addOpen() && state === 'closed';
     this.addOpen.set(state === 'open');
     if (closing) this.leaveAdd();
-  }
-
-  async filterTag(tag: string): Promise<void> {
-    this.tagFilter.set(tag);
-    this.selected.set([]);
-    void this.router.navigate([], { queryParams: { tag: tag || null }, replaceUrl: true });
-    await this.reload();
   }
 
   toggleSelected(id: number, checked: boolean): void {

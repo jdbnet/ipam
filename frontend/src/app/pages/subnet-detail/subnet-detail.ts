@@ -29,6 +29,7 @@ import { Api, errorMessage } from '../../core/api';
 import { formatLocalTime } from '../../core/datetime';
 import type { DhcpPool, Subnet, SubnetIp } from '../../core/models';
 import { PageTitle } from '../../core/page';
+import { queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
@@ -132,11 +133,14 @@ export class SubnetDetail {
   readonly rows = computed(() => {
     const filter = this.filter();
     const term = this.query().trim().toLowerCase();
-    return this.addresses().filter((ip) => {
+    const all = this.addresses();
+    return all.filter((ip) => {
       if (filter === 'used' && !isUsed(ip)) return false;
       if (filter === 'free' && isUsed(ip)) return false;
       if (filter === 'dhcp' && !isDhcp(ip)) return false;
       if (!term) return true;
+      // A whole address means that one, not also .10 and .100.
+      if (/^(\d{1,3}\.){3}\d{1,3}$/.test(term) && all.some((item) => item.ip === term)) return ip.ip === term;
       return [ip.ip, ip.hostname, ip.notes].some((value) => (value ?? '').toLowerCase().includes(term));
     });
   });
@@ -178,6 +182,12 @@ export class SubnetDetail {
   });
 
   constructor() {
+    queryState({
+      q: queryParam(this.query, ''),
+      show: queryParam(this.filter, 'all'),
+      sort: queryParam(this.sort, ''),
+      page: queryParam(this.page, 1),
+    });
     inject(DestroyRef).onDestroy(() => this.title.detail.set(''));
     void this.load();
   }

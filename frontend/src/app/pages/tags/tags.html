@@ -10,6 +10,8 @@
 
 <app-data-table
   [resetKey]="query()"
+  [(page)]="page"
+  [(sort)]="sort"
   [columns]="columns()"
   [data]="rows()"
   label="Tags"
