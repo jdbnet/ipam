@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePencil, lucidePlus, lucideShieldCheck, lucideTrash2, lucideUsers } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -17,7 +16,7 @@ import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table
 import { NgScrollbarModule } from 'ngx-scrollbar';
 import { Api, errorMessage } from '../../core/api';
 import type { PermissionRow, RoleRow, UserRow } from '../../core/models';
-import { queryParam, queryState } from '../../core/query-state';
+import { queryActions, queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
 import { DataTable } from '../../shared/data-table/data-table';
@@ -130,7 +129,6 @@ const roleCol = createColumnHelper<DataTableFeatures, RoleRow>();
 export class Users {
   readonly session = inject(Session);
   private readonly api = inject(Api);
-  private readonly route = inject(ActivatedRoute);
 
   readonly tab = signal<'users' | 'roles'>('users');
   readonly query = signal('');
@@ -296,9 +294,10 @@ export class Users {
       show: queryParam(this.tab, 'users'),
       q: queryParam(this.query, ''),
     });
-    void this.load().then(() => {
-      if (this.route.snapshot.queryParamMap.get('new') && this.session.can('manage_users')) this.openAddUser();
+    const start = queryActions(['new'], () => {
+      if (this.session.can('manage_users')) this.openAddUser();
     });
+    void this.load().then(start);
   }
 
   label(permission: string): string {

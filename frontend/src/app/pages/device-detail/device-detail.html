@@ -232,59 +232,10 @@
         <p hlmDialogDescription>Choose a free address from a subnet for {{ device.name }}.</p>
       </hlm-dialog-header>
       <form class="grid gap-4" (submit)="assignAddress($event)">
-        <div hlmField>
-          <label hlmFieldLabel for="assign-site">Site</label>
-          <hlm-select [value]="site()" (valueChange)="onSiteChange($any($event) ?? '')" [itemToString]="siteText">
-            <hlm-select-trigger buttonId="assign-site" class="w-full">
-              <hlm-select-value placeholder="Choose a site" />
-            </hlm-select-trigger>
-            <hlm-select-content *hlmSelectPortal class="max-h-72">
-              <hlm-select-group>
-                @for (name of subnetSites(); track name) {
-                  <hlm-select-item [value]="name">{{ name }}</hlm-select-item>
-                }
-              </hlm-select-group>
-            </hlm-select-content>
-          </hlm-select>
-        </div>
-        <div hlmField>
-          <label hlmFieldLabel for="assign-subnet">Subnet</label>
-          <hlm-select [value]="subnetId()" (valueChange)="onSubnetChange($any($event) ?? null)" [itemToString]="subnetName" [disabled]="!site()">
-            <hlm-select-trigger buttonId="assign-subnet" class="w-full">
-              <hlm-select-value [placeholder]="site() ? (subnetsForSite().length ? 'Choose a subnet' : 'No subnets at this site') : 'Pick a site first'" />
-            </hlm-select-trigger>
-            <hlm-select-content *hlmSelectPortal class="max-h-72">
-              <hlm-select-group>
-                @for (subnet of subnetsForSite(); track subnet.id) {
-                  <hlm-select-item [value]="subnet.id">
-                    {{ subnet.name }} <span class="text-muted-foreground font-mono text-xs">{{ subnet.cidr }}</span>
-                  </hlm-select-item>
-                }
-              </hlm-select-group>
-            </hlm-select-content>
-          </hlm-select>
-        </div>
-        <div hlmField>
-          <label hlmFieldLabel for="assign-ip">Address</label>
-          <hlm-select [value]="ipId()" (valueChange)="ipId.set($any($event) ?? null)" [itemToString]="ipText" [disabled]="!subnetId()">
-            <hlm-select-trigger buttonId="assign-ip" class="w-full font-mono">
-              <hlm-select-value [placeholder]="subnetId() ? (available().length ? 'Choose an address' : 'Subnet is full') : 'Pick a subnet first'" />
-            </hlm-select-trigger>
-            <hlm-select-content *hlmSelectPortal class="max-h-72">
-              <hlm-select-group>
-                @for (ip of available(); track ip.id) {
-                  <hlm-select-item [value]="ip.id"><span class="font-mono">{{ ip.ip }}</span></hlm-select-item>
-                }
-              </hlm-select-group>
-            </hlm-select-content>
-          </hlm-select>
-          @if (subnetId()) {
-            <p hlmFieldDescription>{{ available().length }} free {{ available().length === 1 ? 'address' : 'addresses' }}.</p>
-          }
-        </div>
+        <app-address-picker [subnets]="subnets()" [(value)]="address" />
         <hlm-dialog-footer>
           <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
-          <button hlmBtn type="submit" [disabled]="!ipId()">Assign</button>
+          <button hlmBtn type="submit" [disabled]="!address()">Assign</button>
         </hlm-dialog-footer>
       </form>
     </hlm-dialog-content>

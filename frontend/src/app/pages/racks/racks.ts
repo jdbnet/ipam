@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideDownload,
@@ -21,7 +21,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 import { Api, errorMessage } from '../../core/api';
 import type { Rack } from '../../core/models';
-import { queryParam, queryState } from '../../core/query-state';
+import { queryActions, queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
 import { Count, Empty, Meter, RowMenu, Search, StatCard, Status, plural, usageTone, type RowAction } from '../../shared/kit';
@@ -65,7 +65,6 @@ export class Racks {
   readonly session = inject(Session);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal(true);
   readonly racks = signal<Rack[]>([]);
@@ -111,11 +110,10 @@ export class Racks {
       site: queryParam(this.site, 'all'),
       q: queryParam(this.query, ''),
     });
-    void this.load();
-    if (this.route.snapshot.queryParamMap.get('new') && this.session.can('add_rack')) {
-      this.openCreate();
-      void this.router.navigate([], { queryParams: { new: null }, queryParamsHandling: 'merge', replaceUrl: true });
-    }
+    const start = queryActions(['new'], () => {
+      if (this.session.can('add_rack')) this.openCreate();
+    });
+    void this.load().then(start);
   }
 
   menu(rack: Rack): RowAction[] {

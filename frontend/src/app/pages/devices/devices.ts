@@ -13,8 +13,9 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { Device, Subnet, Tag } from '../../core/models';
-import { queryParam, queryState } from '../../core/query-state';
+import { queryActions, queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
+import { AddressPicker, type FreeAddress } from '../../shared/address-picker';
 import { Confirm } from '../../shared/confirm';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
@@ -22,9 +23,6 @@ import { CellLink, RowMenu, Search, type RowAction } from '../../shared/kit';
 import { AddressesCell, SelectCell, SubnetCell, TagsCell } from './device-cells';
 
 const col = createColumnHelper<DataTableFeatures, Device>();
-
-const siteOf = (subnet: Subnet) => subnet.site?.trim() || 'Unassigned';
-const siteNames = (subnets: Subnet[]) => [...new Set(subnets.map(siteOf))].sort((a, b) => a.localeCompare(b));
 
 function safeSubnetReturn(value: string | null): string {
   if (!value || !value.startsWith('/subnets/') || value.startsWith('//') || value.includes('://')) return '';
@@ -52,6 +50,7 @@ interface BulkRow {
     DataTable,
     Confirm,
     Search,
+    AddressPicker,
   ],
   providers: [provideIcons({ lucidePlus, lucideListPlus, lucideCheck, lucideX, lucideServer, lucideExternalLink, lucideTag, lucideTrash2 })],
   host: { class: 'flex flex-col gap-4' },
@@ -79,9 +78,9 @@ export class Devices {
   readonly name = signal('');
   readonly description = signal('');
   readonly assignIp = signal(false);
-  readonly subnetId = signal<number | null>(null);
-  readonly ipId = signal<number | null>(null);
-  readonly available = signal<{ id: number; ip: string }[]>([]);
+  readonly address = signal<FreeAddress | null>(null);
+  readonly startSubnet = signal<number | null>(null);
+  readonly startIp = signal('');
   readonly bulkRows = signal<BulkRow[]>([]);
   readonly formError = signal('');
   readonly saving = signal(false);
@@ -96,16 +95,6 @@ export class Devices {
 
   readonly tagFilterText = (value: string) => value || 'All tags';
   readonly tagName = (id: number | null) => this.tags().find((tag) => tag.id === id)?.name ?? '';
-  readonly site = signal('');
-  readonly sites = computed(() => siteNames(this.subnets()));
-  readonly subnetsForSite = computed(() => this.subnets().filter((subnet) => siteOf(subnet) === this.site()));
-  readonly siteText = (value: string) => value;
-  readonly subnetName = (id: number | null) => {
-    const subnet = this.subnets().find((item) => item.id === id);
-    return subnet ? `${subnet.name} · ${subnet.cidr}` : '';
-  };
-  readonly ipText = (id: number | null) => this.available().find((ip) => ip.id === id)?.ip ?? '';
-
   readonly bulkCount = computed(() => this.bulkRows().filter((row) => row.name.trim()).length);
   readonly bulkReady = computed(() => {
     const rows = this.bulkRows().filter((row) => row.name.trim() || row.ip.trim());
@@ -227,16 +216,21 @@ export class Devices {
         void this.reload();
       });
     });
-    const params = this.route.snapshot.queryParamMap;
-    const subnet = Number(params.get('subnet'));
-    this.returnTo = safeSubnetReturn(params.get('return'));
-    void this.load().then(async () => {
-      if (params.get('new') && this.session.can('add_device')) {
-        if (Number.isInteger(subnet) && subnet > 0) await this.openAddForSubnet(subnet);
-        else this.openAdd();
+    const start = queryActions(['new', 'bulk', 'subnet', 'ip', 'return'], (params) => {
+      if (!this.session.can('add_device')) return;
+      this.returnTo = safeSubnetReturn(params.get('return'));
+      if (params.get('bulk')) this.openBulk();
+      else if (params.get('new')) {
+        this.openAdd();
+        const subnet = Number(params.get('subnet'));
+        if (Number.isInteger(subnet) && subnet > 0 && this.session.can('add_device_ip')) {
+          this.assignIp.set(true);
+          this.startSubnet.set(subnet);
+          this.startIp.set(params.get('ip') ?? '');
+        }
       }
-      if (params.get('bulk') && this.session.can('add_device')) this.openBulk();
     });
+    void this.load().then(start);
   }
 
   onAddState(state: 'open' | 'closed'): void {
@@ -260,28 +254,11 @@ export class Devices {
     this.name.set('');
     this.description.set('');
     this.assignIp.set(false);
-    this.site.set('');
-    this.subnetId.set(null);
-    this.ipId.set(null);
-    this.available.set([]);
+    this.address.set(null);
+    this.startSubnet.set(null);
+    this.startIp.set('');
     this.formError.set('');
     this.addOpen.set(true);
-  }
-
-  private async openAddForSubnet(id: number): Promise<void> {
-    this.openAdd();
-    if (!this.session.can('add_device_ip')) return;
-    const subnet = this.subnets().find((item) => item.id === id);
-    this.assignIp.set(true);
-    this.site.set(subnet ? siteOf(subnet) : '');
-    await this.onSubnetChange(id);
-  }
-
-  onSiteChange(site: string | null): void {
-    this.site.set(site ?? '');
-    this.subnetId.set(null);
-    this.ipId.set(null);
-    this.available.set([]);
   }
 
   openBulk(): void {
@@ -350,27 +327,13 @@ export class Devices {
     this.tagTarget.set(device);
   }
 
-  async onSubnetChange(id: number | null): Promise<void> {
-    this.subnetId.set(id);
-    this.ipId.set(null);
-    if (!id) {
-      this.available.set([]);
-      return;
-    }
-    try {
-      this.available.set(await this.api.availableIps(id));
-    } catch (err) {
-      this.formError.set(errorMessage(err));
-    }
-  }
-
   async create(event: Event): Promise<void> {
     event.preventDefault();
     if (!this.name().trim()) {
       this.formError.set('Name is required.');
       return;
     }
-    if (this.assignIp() && !this.ipId()) {
+    if (this.assignIp() && !this.address()) {
       this.formError.set('Choose an address, or turn off "Assign an address".');
       return;
     }
@@ -378,8 +341,8 @@ export class Devices {
     this.saving.set(true);
     try {
       const created = await this.api.createDevice({ name: this.name().trim(), description: this.description().trim() });
-      const ip = this.ipId();
-      if (this.assignIp() && ip) await this.api.assignIp(created.id, ip);
+      const address = this.address();
+      if (this.assignIp() && address) await this.api.assignIp(created.id, address.id);
       this.addOpen.set(false);
       toast.success(`${created.name || this.name().trim()} created`);
       if (this.leaveAdd()) return;
@@ -490,7 +453,7 @@ export class Devices {
 
   private async load(): Promise<void> {
     try {
-      const [tags, subnets] = await Promise.all([this.api.tags(), this.api.subnets(false)]);
+      const [tags, subnets] = await Promise.all([this.api.tags(), this.api.subnets(true)]);
       this.tags.set(tags);
       this.subnets.set(subnets.items ?? []);
     } catch (err) {

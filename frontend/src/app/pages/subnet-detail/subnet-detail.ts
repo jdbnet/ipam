@@ -16,6 +16,7 @@ import {
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmCommandImports } from '@spartan-ng/helm/command';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -27,7 +28,7 @@ import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table
 import { NgScrollbarModule } from 'ngx-scrollbar';
 import { Api, errorMessage } from '../../core/api';
 import { formatLocalTime } from '../../core/datetime';
-import type { DhcpPool, Subnet, SubnetIp } from '../../core/models';
+import type { Device, DhcpPool, Subnet, SubnetIp } from '../../core/models';
 import { PageTitle } from '../../core/page';
 import { queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
@@ -51,6 +52,7 @@ const isUsed = (ip: SubnetIp) => !!ip.hostname || !!ip.device_id;
     NgScrollbarModule,
     HlmBadgeImports,
     HlmButtonImports,
+    HlmCommandImports,
     HlmDialogImports,
     HlmFieldImports,
     HlmInputImports,
@@ -108,6 +110,16 @@ export class SubnetDetail {
   readonly noteIp = signal<SubnetIp | null>(null);
   readonly noteText = signal('');
   readonly noteSaving = signal(false);
+
+  readonly assignOpen = signal(false);
+  readonly assignIp = signal<SubnetIp | null>(null);
+  readonly assigning = signal(false);
+  readonly devices = signal<Device[]>([]);
+  readonly matches = (value: string, search: string) => value.toLowerCase().includes(search.trim().toLowerCase());
+  readonly canAssign = computed(() => {
+    this.session.permissions();
+    return this.session.can('add_device_ip');
+  });
 
   readonly historyOpen = signal(false);
   readonly historyIp = signal('');
@@ -197,12 +209,58 @@ export class SubnetDetail {
     return subnet ? this.api.subnetExportUrl(subnet.id) : '';
   }
 
-  addDevice(): void {
+  addDevice(ip = ''): void {
     const subnet = this.subnet();
     if (!subnet) return;
     void this.router.navigate(['/devices'], {
-      queryParams: { new: 1, subnet: subnet.id, return: `/subnets/${subnet.id}` },
+      // Back to this view of the subnet afterwards.
+      queryParams: { new: 1, subnet: subnet.id, ip: ip || null, return: this.router.url },
     });
+  }
+
+  async assignNextFree(): Promise<void> {
+    const subnet = this.subnet();
+    if (!subnet) return;
+    try {
+      const next = (await this.api.availableIps(subnet.id))[0];
+      const row = this.addresses().find((item) => item.id === next?.id);
+      if (row) await this.openAssign(row);
+      else toast.error('This subnet has no free addresses');
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+
+  async openAssign(ip: SubnetIp): Promise<void> {
+    this.assignIp.set(ip);
+    this.assignOpen.set(true);
+    if (!this.session.can('view_devices')) return;
+    try {
+      this.devices.set(await this.api.devices());
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+
+  async assignTo(device: Device): Promise<void> {
+    const ip = this.assignIp();
+    if (!ip || this.assigning()) return;
+    this.assigning.set(true);
+    try {
+      await this.api.assignIp(device.id, ip.id);
+      this.assignOpen.set(false);
+      toast.success(`${ip.ip} assigned to ${device.name}`);
+      await this.load();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      this.assigning.set(false);
+    }
+  }
+
+  createFor(ip: SubnetIp): void {
+    this.assignOpen.set(false);
+    this.addDevice(ip.ip);
   }
 
   editSubnet(): void {
@@ -283,6 +341,9 @@ export class SubnetDetail {
 
   private actionsFor(ip: SubnetIp): RowAction[] {
     const actions: RowAction[] = [];
+    if (!isUsed(ip) && this.canAssign()) {
+      actions.push({ label: 'Assign to device', icon: 'lucideLink', run: () => void this.openAssign(ip) });
+    }
     if (this.session.can('edit_subnet')) {
       actions.push({ label: ip.notes ? 'Edit note' : 'Add note', icon: 'lucideStickyNote', run: () => this.openNote(ip) });
     }

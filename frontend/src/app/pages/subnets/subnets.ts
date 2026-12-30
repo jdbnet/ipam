@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowDown,
@@ -24,7 +24,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { Subnet } from '../../core/models';
-import { queryParam, queryState } from '../../core/query-state';
+import { queryActions, queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { Confirm } from '../../shared/confirm';
 import { DataTable } from '../../shared/data-table/data-table';
@@ -99,7 +99,6 @@ export class Subnets {
   readonly session = inject(Session);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
   readonly all = ALL;
   readonly loading = signal(true);
@@ -229,18 +228,18 @@ export class Subnets {
   });
 
   constructor() {
-    const params = this.route.snapshot.queryParamMap;
     queryState({
       site: queryParam(this.tab, ALL),
       q: queryParam(this.query, ''),
       sort: queryParam(this.sort, ''),
       page: queryParam(this.page, 1),
     });
-    void this.load().then(() => {
+    const start = queryActions(['new', 'edit'], (params) => {
       if (params.get('new') && this.session.can('add_subnet')) this.openCreate();
       const edit = this.items().find((item) => item.id === Number(params.get('edit')));
       if (edit && this.session.can('edit_subnet')) this.openEdit(edit);
     });
+    void this.load().then(start);
   }
 
   openCreate(): void {

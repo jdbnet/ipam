@@ -26,6 +26,7 @@ import { formatLocalTime, parseApiTimestamp } from '../../core/datetime';
 import type { Device, IpOnDevice, Subnet, Tag } from '../../core/models';
 import { PageTitle } from '../../core/page';
 import { Session } from '../../core/session';
+import { AddressPicker, type FreeAddress } from '../../shared/address-picker';
 import { Confirm } from '../../shared/confirm';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
@@ -60,6 +61,7 @@ interface HistoryItem {
     FieldValues,
     StatCard,
     TagChip,
+    AddressPicker,
   ],
   providers: [
     provideIcons({ lucidePlus, lucideTrash2, lucideMapPin, lucideNetwork, lucideServer, lucideTag, lucideClock, lucideHistory, lucideUnlink }),
@@ -83,13 +85,7 @@ export class DeviceDetail {
   readonly description = signal('');
   readonly saving = signal(false);
   readonly assignOpen = signal(false);
-  readonly site = signal('');
-  readonly subnetSites = computed(() => [...new Set(this.subnets().map((subnet) => subnet.site?.trim() || 'Unassigned'))].sort((a, b) => a.localeCompare(b)));
-  readonly subnetsForSite = computed(() => this.subnets().filter((subnet) => (subnet.site?.trim() || 'Unassigned') === this.site()));
-  readonly siteText = (value: string) => value;
-  readonly subnetId = signal<number | null>(null);
-  readonly ipId = signal<number | null>(null);
-  readonly available = signal<{ id: number; ip: string }[]>([]);
+  readonly address = signal<FreeAddress | null>(null);
   readonly history = signal<HistoryItem[]>([]);
   readonly deleteOpen = signal(false);
   readonly addTagValue = signal<number | null>(null);
@@ -123,12 +119,6 @@ export class DeviceDetail {
   });
 
   readonly tagName = (id: number | null) => this.tags().find((tag) => tag.id === id)?.name ?? '';
-  readonly subnetName = (id: number | null) => {
-    const subnet = this.subnets().find((item) => item.id === id);
-    return subnet ? `${subnet.name} · ${subnet.cidr}` : '';
-  };
-  readonly ipText = (id: number | null) => this.available().find((ip) => ip.id === id)?.ip ?? '';
-
   readonly columns = computed(() => {
     const canRemove = this.session.can('remove_device_ip') || this.session.can('edit_device');
     return col.columns([
@@ -228,39 +218,19 @@ export class DeviceDetail {
   }
 
   openAssign(): void {
-    this.site.set('');
-    this.subnetId.set(null);
-    this.ipId.set(null);
-    this.available.set([]);
+    this.address.set(null);
     this.assignOpen.set(true);
-  }
-
-  onSiteChange(site: string | null): void {
-    this.site.set(site ?? '');
-    this.subnetId.set(null);
-    this.ipId.set(null);
-    this.available.set([]);
-  }
-
-  async onSubnetChange(id: number | null): Promise<void> {
-    this.subnetId.set(id);
-    this.ipId.set(null);
-    try {
-      this.available.set(id ? await this.api.availableIps(id) : []);
-    } catch (err) {
-      toast.error(errorMessage(err));
-    }
   }
 
   async assignAddress(event: Event): Promise<void> {
     event.preventDefault();
     const device = this.device();
-    const ip = this.ipId();
-    if (!device || !ip) return;
+    const address = this.address();
+    if (!device || !address) return;
     try {
-      await this.api.assignIp(device.id, ip);
+      await this.api.assignIp(device.id, address.id);
       this.assignOpen.set(false);
-      toast.success(`${this.ipText(ip)} assigned`);
+      toast.success(`${address.ip} assigned`);
       await this.refresh(true);
     } catch (err) {
       toast.error(errorMessage(err));
@@ -308,7 +278,7 @@ export class DeviceDetail {
       const [device, tags, subnets, history] = await Promise.all([
         this.api.device(id),
         this.api.tags().catch(() => []),
-        this.api.subnets(false).catch(() => ({ items: [], site_order: [] })),
+        this.api.subnets(true).catch(() => ({ items: [], site_order: [] })),
         this.api.deviceIpHistory(id).catch(() => []),
       ]);
       this.device.set(device);

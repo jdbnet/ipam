@@ -43,6 +43,12 @@
           Export CSV
         </a>
       }
+      @if (canAssign() && counts().free) {
+        <button hlmBtn variant="outline" size="sm" type="button" (click)="assignNextFree()">
+          <ng-icon name="lucideLink" />
+          Assign next free
+        </button>
+      }
       @if (session.can('add_device')) {
         <button hlmBtn variant="outline" size="sm" type="button" (click)="addDevice()">
           <ng-icon name="lucideServer" />
@@ -79,7 +85,7 @@
       icon="lucideMapPin"
       [value]="counts().free"
       headline="Ready to assign"
-      [detail]="counts().free ? 'Pick one from the Free tab below' : 'This subnet is full'"
+      [detail]="counts().free ? 'Assign one from its row in the list' : 'This subnet is full'"
     />
     <app-stat-card
       label="Assigned to devices"
@@ -214,6 +220,38 @@
       }
       <hlm-dialog-footer>
         <button hlmBtn variant="outline" hlmDialogClose type="button">Close</button>
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </hlm-dialog>
+
+  <hlm-dialog [state]="assignOpen() ? 'open' : 'closed'" (stateChanged)="assignOpen.set($event === 'open')">
+    <hlm-dialog-content class="sm:max-w-md" *hlmDialogPortal>
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>Assign <span class="font-mono">{{ assignIp()?.ip }}</span></h2>
+        <p hlmDialogDescription>Choose the device that uses this address.</p>
+      </hlm-dialog-header>
+      @if (session.can('view_devices')) {
+        <div hlmCommand class="rounded-lg border" [filter]="matches">
+          <hlm-command-input placeholder="Search devices" />
+          <hlm-command-list class="max-h-64">
+            <p *hlmCommandEmptyState hlmCommandEmpty>No devices match</p>
+            <hlm-command-group>
+              @for (device of devices(); track device.id) {
+                <button hlmCommandItem type="button" [value]="device.name + ' ' + (device.description ?? '') + ' ' + device.id" (selected)="assignTo(device)">
+                  <ng-icon name="lucideServer" aria-hidden="true" />
+                  <span class="truncate">{{ device.name }}</span>
+                  <span class="text-muted-foreground truncate text-xs">{{ device.description }}</span>
+                </button>
+              }
+            </hlm-command-group>
+          </hlm-command-list>
+        </div>
+      }
+      <hlm-dialog-footer>
+        <button hlmBtn variant="outline" hlmDialogClose type="button">Cancel</button>
+        @if (session.can('add_device') && assignIp(); as ip) {
+          <button hlmBtn type="button" (click)="createFor(ip)">New device</button>
+        }
       </hlm-dialog-footer>
     </hlm-dialog-content>
   </hlm-dialog>

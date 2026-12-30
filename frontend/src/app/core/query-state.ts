@@ -55,3 +55,25 @@ export function queryState(bindings: Record<string, QueryBinding>): void {
     });
   });
 }
+
+/**
+ * One-off requests in the URL (?new=1, ?edit=3): run them, then drop them. Also catches ones that arrive while the
+ * page is already open, such as from the command palette. Call from a constructor, and start it once data is loaded.
+ */
+export function queryActions(names: string[], run: (params: ParamMap) => void): () => void {
+  const route = inject(ActivatedRoute);
+  const router = inject(Router);
+  const params$ = route.queryParamMap.pipe(takeUntilDestroyed());
+  return () => {
+    params$.subscribe((params) => {
+      if (!names.some((name) => params.has(name))) return;
+      run(params);
+      void router.navigate([], {
+        relativeTo: route,
+        queryParams: Object.fromEntries(names.map((name) => [name, null])),
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+  };
+}

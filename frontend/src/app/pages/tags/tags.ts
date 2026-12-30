@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePencil, lucidePlus, lucideServer, lucideTag, lucideTrash2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -10,7 +10,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import type { Tag } from '../../core/models';
-import { queryParam, queryState } from '../../core/query-state';
+import { queryActions, queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { ColorPicker } from '../../shared/color-picker';
 import { Confirm } from '../../shared/confirm';
@@ -70,7 +70,6 @@ export class Tags {
   readonly session = inject(Session);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
 
   readonly loading = signal(true);
   readonly tags = signal<Tag[]>([]);
@@ -147,9 +146,10 @@ export class Tags {
       sort: queryParam(this.sort, ''),
       page: queryParam(this.page, 1),
     });
-    void this.load().then(() => {
-      if (this.route.snapshot.queryParamMap.get('new') && this.session.can('add_tag')) this.openCreate();
+    const start = queryActions(['new'], () => {
+      if (this.session.can('add_tag')) this.openCreate();
     });
+    void this.load().then(start);
   }
 
   openCreate(): void {
