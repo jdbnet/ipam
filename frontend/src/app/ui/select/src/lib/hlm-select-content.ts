@@ -11,7 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { BrnSelectContent, BrnSelectList } from '@spartan-ng/brain/select';
+import { BrnSelectContent, BrnSelectList, injectBrnSelectBase } from '@spartan-ng/brain/select';
 import { classes, hlm } from '@spartan-ng/helm/utils';
 import { HlmSelectScrollDown } from './hlm-select-scroll-down';
 import { HlmSelectScrollUp } from './hlm-select-scroll-up';
@@ -56,6 +56,7 @@ import { HlmSelectScrollUp } from './hlm-select-scroll-up';
 })
 export class HlmSelectContent {
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly select = injectBrnSelectBase();
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
 
   protected readonly _computedListboxClasses = computed(() => hlm('flex flex-col'));
@@ -71,8 +72,19 @@ export class HlmSelectContent {
     afterNextRender(() => this.search()?.nativeElement.focus());
   }
 
+  /** The search box has focus, so it passes the list keys on; Spartan otherwise hears them on the trigger. */
   protected onSearchKey(event: KeyboardEvent): void {
-    if (event.key !== 'Escape') event.stopPropagation();
+    if (event.key === 'Escape') return;
+    event.stopPropagation();
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.select.keyManager.onKeydown(event);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      this.select.selectActiveItem();
+    } else if (event.key === 'Tab') {
+      this.select.close();
+    }
   }
 
   protected filter(raw: string): void {
