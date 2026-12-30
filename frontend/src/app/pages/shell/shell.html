@@ -182,10 +182,15 @@
         @if (results().devices.length) {
           <hlm-command-group>
             <div hlmCommandGroupLabel>Devices</div>
-            @for (item of results().devices; track item.id) {
+            @for (item of shown().devices; track item.id) {
               <button hlmCommandItem [value]="hit + 'device ' + item.id" type="button" (selected)="go(['/devices', item.id])">
                 <ng-icon name="lucideServer" aria-hidden="true" />
                 {{ item.name }}
+              </button>
+            }
+            @if (shown().devices.length < results().devices.length) {
+              <button hlmCommandItem [value]="hit + 'more devices'" type="button" class="text-muted-foreground" (selected)="showAll('devices')">
+                Show all {{ results().devices.length }} devices
               </button>
             }
           </hlm-command-group>
@@ -193,7 +198,7 @@
         @if (results().subnets.length) {
           <hlm-command-group>
             <div hlmCommandGroupLabel>Subnets</div>
-            @for (item of results().subnets; track item.id) {
+            @for (item of shown().subnets; track item.id) {
               <button hlmCommandItem [value]="hit + 'subnet ' + item.id" type="button" (selected)="go(['/subnets', item.id])">
                 <ng-icon name="lucideNetwork" aria-hidden="true" />
                 {{ item.name }}
@@ -201,12 +206,17 @@
                 <span hlmCommandShortcut>{{ item.site }}</span>
               </button>
             }
+            @if (shown().subnets.length < results().subnets.length) {
+              <button hlmCommandItem [value]="hit + 'more subnets'" type="button" class="text-muted-foreground" (selected)="showAll('subnets')">
+                Show all {{ results().subnets.length }} subnets
+              </button>
+            }
           </hlm-command-group>
         }
         @if (results().ips.length) {
           <hlm-command-group>
             <div hlmCommandGroupLabel>Addresses</div>
-            @for (item of results().ips; track item.id) {
+            @for (item of shown().ips; track item.id) {
               <button hlmCommandItem [value]="hit + 'ip ' + item.id" type="button" (selected)="go(['/subnets', item.subnet_id], { q: item.ip })">
                 <ng-icon name="lucideMapPin" aria-hidden="true" />
                 <span class="font-mono">{{ item.ip }}</span>
@@ -215,16 +225,26 @@
                 }
               </button>
             }
+            @if (shown().ips.length < results().ips.length) {
+              <button hlmCommandItem [value]="hit + 'more ips'" type="button" class="text-muted-foreground" (selected)="showAll('ips')">
+                Show all {{ results().ips.length }} addresses
+              </button>
+            }
           </hlm-command-group>
         }
         @if (results().racks.length) {
           <hlm-command-group>
             <div hlmCommandGroupLabel>Racks</div>
-            @for (item of results().racks; track item.id) {
+            @for (item of shown().racks; track item.id) {
               <button hlmCommandItem [value]="hit + 'rack ' + item.id" type="button" (selected)="go(['/racks', item.id])">
                 <ng-icon name="lucideWarehouse" aria-hidden="true" />
                 {{ item.name }}
                 <span hlmCommandShortcut>{{ item.site }}</span>
+              </button>
+            }
+            @if (shown().racks.length < results().racks.length) {
+              <button hlmCommandItem [value]="hit + 'more racks'" type="button" class="text-muted-foreground" (selected)="showAll('racks')">
+                Show all {{ results().racks.length }} racks
               </button>
             }
           </hlm-command-group>
@@ -232,11 +252,16 @@
         @if (results().tags.length) {
           <hlm-command-group>
             <div hlmCommandGroupLabel>Tags</div>
-            @for (item of results().tags; track item.id) {
+            @for (item of shown().tags; track item.id) {
               <button hlmCommandItem [value]="hit + 'tag ' + item.id" type="button" (selected)="go(['/devices'], { tag: item.name })">
                 <ng-icon name="lucideTag" aria-hidden="true" />
                 {{ item.name }}
                 <span hlmCommandShortcut>Devices with this tag</span>
+              </button>
+            }
+            @if (shown().tags.length < results().tags.length) {
+              <button hlmCommandItem [value]="hit + 'more tags'" type="button" class="text-muted-foreground" (selected)="showAll('tags')">
+                Show all {{ results().tags.length }} tags
               </button>
             }
           </hlm-command-group>
@@ -244,10 +269,15 @@
         @if (results().sites.length) {
           <hlm-command-group>
             <div hlmCommandGroupLabel>Sites</div>
-            @for (site of results().sites; track site) {
+            @for (site of shown().sites; track site) {
               <button hlmCommandItem [value]="hit + 'site ' + site" type="button" (selected)="go(['/subnets'], { site })">
                 <ng-icon name="lucideMapPin" aria-hidden="true" />
                 {{ site }}
+              </button>
+            }
+            @if (shown().sites.length < results().sites.length) {
+              <button hlmCommandItem [value]="hit + 'more sites'" type="button" class="text-muted-foreground" (selected)="showAll('sites')">
+                Show all {{ results().sites.length }} sites
               </button>
             }
           </hlm-command-group>

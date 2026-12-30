@@ -75,6 +75,10 @@ const EMPTY_RESULTS: SearchResults = { subnets: [], ips: [], devices: [], tags: 
 /** Server search hits carry this prefix so the palette's filter always keeps them. */
 const HIT = '\u0000hit ';
 
+/** Results shown per group until "Show all" is chosen. */
+const GROUP_LIMIT = 6;
+type Group = keyof SearchResults;
+
 @Component({
   selector: 'app-shell',
   imports: [
@@ -137,6 +141,20 @@ export class Shell {
   readonly results = signal<SearchResults>(EMPTY_RESULTS);
   readonly isMac = /Mac|iPhone|iPad/.test(navigator.platform);
   readonly hit = HIT;
+  readonly expanded = signal<Group[]>([]);
+  readonly shown = computed<SearchResults>(() => {
+    const results = this.results();
+    const expanded = this.expanded();
+    const cap = <T>(group: Group, items: T[]) => (expanded.includes(group) ? items : items.slice(0, GROUP_LIMIT));
+    return {
+      devices: cap('devices', results.devices),
+      subnets: cap('subnets', results.subnets),
+      ips: cap('ips', results.ips),
+      racks: cap('racks', results.racks),
+      tags: cap('tags', results.tags),
+      sites: cap('sites', results.sites),
+    };
+  });
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private searchGeneration = 0;
@@ -189,7 +207,12 @@ export class Shell {
       .subscribe((event) => this.url.set(event.urlAfterRedirects));
   }
 
+  showAll(group: Group): void {
+    this.expanded.update((groups) => [...groups, group]);
+  }
+
   openSearch(): void {
+    this.expanded.set([]);
     this.searchQuery.set('');
     this.results.set(EMPTY_RESULTS);
     this.searchError.set('');
@@ -202,6 +225,7 @@ export class Shell {
 
   queueSearch(query: string): void {
     this.searchQuery.set(query);
+    this.expanded.set([]);
     if (this.searchTimer) clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => void this.runSearch(), 200);
   }
