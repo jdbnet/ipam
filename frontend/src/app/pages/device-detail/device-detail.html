@@ -39,38 +39,6 @@
     </div>
   </div>
 
-  <!-- KPIs -->
-  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-    <app-stat-card
-      label="Addresses"
-      icon="lucideMapPin"
-      [value]="addresses().length"
-      [headline]="addresses()[0]?.ip ?? 'No address assigned'"
-      [detail]="addresses().length > 1 ? 'and ' + (addresses().length - 1) + ' more' : 'Primary address'"
-    />
-    <app-stat-card
-      label="Subnets"
-      icon="lucideNetwork"
-      [value]="subnetCount()"
-      [headline]="sites().length ? sites().join(', ') : 'Not on any subnet'"
-      [detail]="sites().length === 1 ? 'One site' : sites().length + ' sites'"
-    />
-    <app-stat-card
-      label="Tags"
-      icon="lucideTag"
-      [value]="device.tags?.length ?? 0"
-      [headline]="device.tags?.length ? device.tags![0].name + (device.tags!.length > 1 ? ' +' + (device.tags!.length - 1) : '') : 'Untagged'"
-      [detail]="unusedTags().length + ' more tags available'"
-    />
-    <app-stat-card
-      label="Last address change"
-      icon="lucideClock"
-      [value]="lastChangeAgo()"
-      [headline]="lastChange() ? (lastChange()!.action ?? 'Changed') + ' ' + (lastChange()!.ip ?? '') : 'No changes recorded'"
-      [detail]="lastChange() ? formatTime(lastChange()!.timestamp) : 'History appears as addresses change'"
-    />
-  </div>
-
   <div class="grid gap-4 md:gap-6 xl:grid-cols-3">
     <div class="grid content-start gap-4 md:gap-6 xl:col-span-2">
       <!-- Addresses -->

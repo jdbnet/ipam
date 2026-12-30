@@ -58,7 +58,7 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   imports: [NgIcon, HlmCardImports],
   host: { class: 'block' },
   template: `
-    <section hlmCard class="@container/card h-full gap-4">
+    <section hlmCard class="@container/card h-full gap-2 py-4">
       <div hlmCardHeader>
         <p hlmCardDescription class="flex min-w-0 items-center gap-1.5">
           @if (icon()) {
@@ -66,15 +66,15 @@ export function plural(count: number, one: string, many = `${one}s`): string {
           }
           <span class="truncate">{{ label() }}</span>
         </p>
-        <p hlmCardTitle class="min-w-0 truncate text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
+        <p hlmCardTitle class="min-w-0 truncate text-2xl font-semibold tabular-nums">
           {{ value() }}@if (suffix()) {<span class="text-muted-foreground ms-0.5 text-lg font-medium">{{ suffix() }}</span>}
         </p>
         <div hlmCardAction><ng-content select="[badge]" /></div>
       </div>
-      <div hlmCardContent class="flex h-10 items-end empty:hidden"><ng-content select="[visual]" /></div>
-      <div hlmCardFooter class="mt-auto flex-col items-start gap-1 text-sm">
-        <p class="line-clamp-1 font-medium">{{ headline() }}</p>
-        <p class="text-muted-foreground line-clamp-1">{{ detail() }}</p>
+      <div hlmCardContent class="flex h-8 items-end empty:hidden"><ng-content select="[visual]" /></div>
+      <div hlmCardFooter class="mt-auto flex-col items-start text-sm">
+        <p class="line-clamp-2 font-medium">{{ headline() }}</p>
+        <p class="text-muted-foreground line-clamp-2">{{ detail() }}</p>
       </div>
     </section>
   `,
@@ -150,7 +150,7 @@ export class Sparkline {
   /** A chart token: var(--chart-1) sky, var(--chart-3) amber, var(--chart-4) red. */
   readonly color = input('var(--chart-1)');
   readonly unit = input('events');
-  readonly height = input(40);
+  readonly height = input(32);
   readonly ariaLabel = input('');
 
   readonly options = computed(() => {

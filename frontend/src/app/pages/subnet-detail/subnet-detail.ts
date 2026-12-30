@@ -165,7 +165,7 @@ export class SubnetDetail {
       col.accessor('ip', {
         header: 'Address',
         sortFn: 'alphanumeric',
-        meta: { className: 'font-mono w-40' },
+        meta: { className: 'font-mono sm:w-40' },
       }),
       col.accessor((row) => row.hostname ?? '', {
         id: 'hostname',
@@ -180,7 +180,7 @@ export class SubnetDetail {
         id: 'notes',
         header: 'Notes',
         sortFn: 'text',
-        meta: { className: 'text-subtle max-w-80 truncate' },
+        meta: { className: 'text-subtle max-w-80 truncate hidden md:table-cell' },
       }),
       col.display({
         id: 'actions',

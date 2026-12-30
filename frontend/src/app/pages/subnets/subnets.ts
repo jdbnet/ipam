@@ -6,9 +6,7 @@ import {
   lucideArrowLeft,
   lucideArrowRight,
   lucideArrowUp,
-  lucideCircleAlert,
   lucideExternalLink,
-  lucideMapPin,
   lucideNetwork,
   lucidePencil,
   lucidePlus,
@@ -37,8 +35,6 @@ import {
   RowMenu,
   type RowAction,
   Search,
-  StatCard,
-  Status,
   plural,
 } from '../../shared/kit';
 
@@ -72,10 +68,7 @@ const freeOf = (subnet: Subnet) => Math.max(0, (subnet.total_ips ?? 0) - (subnet
     Confirm,
     Count,
     DataTable,
-    Meter,
     Search,
-    StatCard,
-    Status,
   ],
   providers: [
     provideIcons({
@@ -83,8 +76,6 @@ const freeOf = (subnet: Subnet) => Math.max(0, (subnet.total_ips ?? 0) - (subnet
       lucideArrowLeft,
       lucideArrowRight,
       lucideNetwork,
-      lucideMapPin,
-      lucideCircleAlert,
       // Row menu icons: the menu is rendered inside the table, below this injector.
       lucideExternalLink,
       lucidePencil,
@@ -150,18 +141,13 @@ export class Subnets {
     const total = items.reduce((sum, item) => sum + (item.total_ips ?? 0), 0);
     const used = items.reduce((sum, item) => sum + (item.used_ips ?? 0), 0);
     const alerting = items.filter((item) => (item.utilization ?? 0) >= ALERT_AT);
-    const busiest = [...items].sort((a, b) => (b.utilization ?? 0) - (a.utilization ?? 0))[0];
-    const roomiest = [...items].sort((a, b) => freeOf(b) - freeOf(a))[0];
     return {
       count: items.length,
       sites: this.sites().length,
       total,
       used,
-      free: total - used,
       percent: total ? Math.round((used / total) * 1000) / 10 : 0,
       alerting,
-      busiest,
-      roomiest,
     };
   });
 
@@ -188,20 +174,20 @@ export class Subnets {
         meta: { className: 'font-mono text-soft' },
       }),
       ...(showSite
-        ? [col.accessor((row) => siteOf(row), { id: 'site', header: 'Site', sortFn: 'alphanumeric' })]
+        ? [col.accessor((row) => siteOf(row), { id: 'site', header: 'Site', sortFn: 'alphanumeric', meta: { className: 'hidden lg:table-cell' } })]
         : []),
       col.accessor((row) => row.vlan_id ?? null, {
         id: 'vlan',
         header: 'VLAN',
         sortFn: 'basic',
-        meta: { className: 'tabular-nums text-soft' },
+        meta: { className: 'tabular-nums text-soft hidden md:table-cell' },
         cell: ({ getValue }) => (getValue() == null ? '—' : String(getValue())),
       }),
       col.accessor((row) => row.utilization ?? 0, {
         id: 'usage',
         header: 'Usage',
         sortFn: 'basic',
-        meta: { className: 'w-56' },
+        meta: { className: 'w-56 hidden sm:table-cell' },
         cell: ({ row }) =>
           flexRenderComponent(Meter, {
             inputs: { value: row.original.utilization ?? 0, label: `${row.original.name} usage` },

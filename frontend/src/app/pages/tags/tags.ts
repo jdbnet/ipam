@@ -108,7 +108,7 @@ export class Tags {
       col.accessor('description', {
         header: 'Description',
         sortFn: 'text',
-        meta: { className: 'w-full' },
+        meta: { className: 'w-full hidden sm:table-cell' },
         cell: ({ getValue }) => flexRenderComponent(TagTextCell, { inputs: { text: getValue() ?? '' } }),
       }),
       col.accessor('devices', {

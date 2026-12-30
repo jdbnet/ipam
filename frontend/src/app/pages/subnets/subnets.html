@@ -1,38 +1,14 @@
-<div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-  <app-stat-card
-    label="Subnets"
-    icon="lucideNetwork"
-    [value]="stats().count"
-    [headline]="plural(stats().sites, 'site')"
-    [detail]="stats().busiest ? 'Busiest: ' + stats().busiest!.name + ' (' + stats().busiest!.cidr + ')' : 'No subnets yet'"
-  />
-  <app-stat-card
-    label="Addresses in use"
-    icon="lucideMapPin"
-    [value]="stats().percent"
-    suffix="%"
-    [headline]="stats().used.toLocaleString() + ' of ' + stats().total.toLocaleString() + ' assigned'"
-    detail="Across every subnet"
-  >
-    <app-meter visual class="w-full self-center" [value]="stats().percent" [showValue]="false" label="Addresses in use" />
-  </app-stat-card>
-  <app-stat-card
-    label="Free addresses"
-    icon="lucideMapPin"
-    [value]="stats().free.toLocaleString()"
-    [headline]="stats().roomiest ? 'Most room: ' + stats().roomiest!.name : 'Nothing free yet'"
-    [detail]="stats().roomiest ? stats().roomiest!.cidr + ' at ' + (stats().roomiest!.utilization ?? 0) + '% used' : ''"
-  />
-  <app-stat-card
-    label="Alerting"
-    icon="lucideCircleAlert"
-    [value]="stats().alerting.length"
-    [headline]="stats().alerting.length ? stats().alerting[0].name + ' ' + stats().alerting[0].cidr + (stats().alerting.length > 1 ? ' and ' + (stats().alerting.length - 1) + ' more' : '') : 'Every subnet has room'"
-    detail="Subnets at 90% or more"
-  >
-    <app-status badge [tone]="stats().alerting.length ? 'alert' : 'ok'">{{ stats().alerting.length ? 'Needs room' : 'Healthy' }}</app-status>
-  </app-stat-card>
-</div>
+@if (!loading() && stats().count) {
+  <p class="text-muted-foreground text-sm">
+    {{ plural(stats().count, 'subnet') }} across {{ plural(stats().sites, 'site') }} · {{ stats().used.toLocaleString() }} of
+    {{ stats().total.toLocaleString() }} addresses in use ({{ stats().percent }}%) ·
+    @if (stats().alerting.length) {
+      <span class="text-destructive font-medium">{{ stats().alerting.length }} at 90% or more</span>
+    } @else {
+      none at 90% or more
+    }
+  </p>
+}
 
 <div class="flex flex-wrap items-center justify-between gap-3">
   <div class="flex min-w-0 flex-wrap items-center gap-2">

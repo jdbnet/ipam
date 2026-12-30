@@ -199,6 +199,7 @@ export class Users {
         id: 'mfa',
         header: 'Two-factor',
         sortFn: 'basic',
+        meta: { className: 'hidden sm:table-cell' },
         cell: ({ getValue }) => flexRenderComponent(MfaCell, { inputs: { required: getValue() } }),
       }),
       userCol.display({
@@ -250,12 +251,14 @@ export class Users {
         id: 'permissions',
         header: 'Permissions',
         sortFn: 'basic',
+        meta: { className: 'hidden sm:table-cell' },
         cell: ({ getValue }) => (total ? flexRenderComponent(PermCell, { inputs: { count: getValue(), total } }) : getValue()),
       }),
       roleCol.accessor((row) => !!row.require_2fa, {
         id: 'mfa',
         header: 'Two-factor',
         sortFn: 'basic',
+        meta: { className: 'hidden sm:table-cell' },
         cell: ({ getValue }) => flexRenderComponent(MfaCell, { inputs: { required: getValue() } }),
       }),
       roleCol.display({

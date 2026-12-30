@@ -64,27 +64,11 @@
     </app-stat-card>
   </div>
 
-  <section hlmCard class="@container/card">
-    <div hlmCardHeader>
-      <h2 hlmCardTitle>Activity</h2>
-      <p hlmCardDescription>
-        {{ plural(changes(), 'change') }} in the last 24 hours, from the audit log
-      </p>
-    </div>
-    <div hlmCardContent class="px-2 sm:px-4">
-      @if (changes()) {
-        <tanstack-chart hlmChart [options]="activityChart()" />
-      } @else {
-        <app-empty icon="lucideActivity" title="Quiet day" text="Nothing has changed in the last 24 hours." />
-      }
-    </div>
-  </section>
-
-  <div hlmTabs [tab]="tab()" (tabActivated)="tab.set($any($event))" class="gap-4">
+  <div hlmTabs [tab]="view()" (tabActivated)="tab.set($any($event))" class="gap-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div hlmTabsList aria-label="Subnets to show">
-        <button hlmTabsTrigger="all" type="button">All subnets <app-count [value]="overview().length" /></button>
         <button hlmTabsTrigger="attention" type="button">Needs attention <app-count [value]="attention().length" /></button>
+        <button hlmTabsTrigger="all" type="button">All subnets <app-count [value]="overview().length" /></button>
       </div>
       <app-search placeholder="Filter by name, prefix or site" [(value)]="query" />
     </div>
@@ -97,15 +81,15 @@
     one="subnet"
     [(page)]="page"
     [(sort)]="sort"
-    [resetKey]="tab() + '|' + query()"
+    [resetKey]="view() + '|' + query()"
     emptyIcon="lucideNetwork"
-    [emptyTitle]="tab() === 'attention' && !query() ? 'Nothing needs attention' : 'No subnets match'"
-    [emptyText]="tab() === 'attention' && !query() ? 'Every subnet is under 75% full.' : ''"
+    [emptyTitle]="view() === 'attention' && !query() ? 'Nothing needs attention' : 'No subnets match'"
+    [emptyText]="view() === 'attention' && !query() ? 'Every subnet is under 75% full.' : ''"
   />
 } @else {
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4" aria-busy="true">
     @for (i of [1, 2, 3, 4]; track i) {
-      <div class="bg-surface h-44 animate-pulse rounded-xl"></div>
+      <div class="bg-surface h-32 animate-pulse rounded-xl"></div>
     }
   </div>
   <div class="bg-surface h-72 animate-pulse rounded-xl"></div>

@@ -152,6 +152,7 @@ export class Devices {
         id: 'tags',
         header: 'Tags',
         sortFn: 'alphanumeric',
+        meta: { className: 'hidden md:table-cell' },
         cell: ({ row }) => flexRenderComponent(TagsCell, { inputs: { tags: row.original.tags ?? [] } }),
       }),
       col.display({

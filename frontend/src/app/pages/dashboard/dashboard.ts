@@ -2,11 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { provideIcons } from '@ng-icons/core';
 import { lucideActivity, lucideCircleGauge, lucideNetwork, lucideSquareDashed } from '@ng-icons/lucide';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { HLM_CHART_THEME, HlmChartImports, hlmChartTooltip } from '@spartan-ng/helm/chart';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
-import { areaY, defineChart, lineY } from '@tanstack/charts';
-import { scaleLinear } from '@tanstack/charts/scales/linear';
-import { scalePoint } from '@tanstack/charts/scales/point';
 import { createColumnHelper, flexRenderComponent } from '@tanstack/angular-table';
 import { Api, errorMessage } from '../../core/api';
 import { parseApiTimestamp } from '../../core/datetime';
@@ -20,7 +16,6 @@ import {
   Count,
   Empty,
   Meter,
-  SMOOTH,
   Search,
   Sparkline,
   StatCard,
@@ -51,7 +46,6 @@ class StatusCell {
   selector: 'app-dashboard',
   imports: [
     HlmCardImports,
-    HlmChartImports,
     HlmTabsImports,
     DataTable,
     StatCard,
@@ -75,7 +69,8 @@ export class Dashboard {
   readonly overview = signal<SubnetOverview[]>([]);
   readonly activity = signal<number[]>([]);
   readonly loadedAt = signal(0);
-  readonly tab = signal<'all' | 'attention'>('all');
+  /** Empty until chosen: "Needs attention" when something does, otherwise every subnet. */
+  readonly tab = signal<'' | 'all' | 'attention'>('');
   readonly query = signal('');
   readonly page = signal(1);
   readonly sort = signal('');
@@ -107,9 +102,10 @@ export class Dashboard {
   });
 
   // ---- capacity table
+  readonly view = computed(() => this.tab() || (this.attention().length ? 'attention' : 'all'));
   readonly rows = computed(() => {
     const term = this.query().trim().toLowerCase();
-    const source = this.tab() === 'attention' ? this.attention() : this.overview();
+    const source = this.view() === 'attention' ? [...this.attention()].sort((a, b) => b.utilization - a.utilization) : this.overview();
     return term
       ? source.filter((row) => `${row.name} ${row.cidr} ${row.site} ${row.vlan_id ?? ''}`.toLowerCase().includes(term))
       : source;
@@ -131,12 +127,12 @@ export class Dashboard {
     col.accessor('cidr', {
       header: 'Prefix',
       sortFn: 'alphanumeric',
-      meta: { className: 'font-mono text-soft' },
+      meta: { className: 'font-mono text-soft hidden sm:table-cell' },
     }),
     col.accessor('utilization', {
       header: 'Usage',
       sortFn: 'basic',
-      meta: { className: 'w-[32%] min-w-40' },
+      meta: { className: 'w-[32%] sm:min-w-40' },
       cell: ({ getValue, row }) =>
         flexRenderComponent(Meter, { inputs: { value: getValue(), label: `${row.original.name} usage` } }),
     }),
@@ -148,55 +144,17 @@ export class Dashboard {
     col.display({
       id: 'status',
       header: 'Status',
+      meta: { className: 'hidden md:table-cell' },
       cell: ({ row }) => flexRenderComponent(StatusCell, { inputs: { percent: row.original.utilization } }),
     }),
   ]);
-
-  readonly activityChart = computed(() => {
-    const labels = this.hourLabels();
-    const rows = this.hourly().map((count, i) => ({ time: labels[i], count }));
-    const max = Math.max(1, ...this.hourly());
-    return {
-      definition: defineChart(
-        {
-          marks: [
-            areaY(rows, { x: 'time', y: 'count', fill: 'color-mix(in oklch, var(--chart-1) 18%, transparent)', curve: SMOOTH }),
-            lineY(rows, { x: 'time', y: 'count', stroke: 'var(--chart-1)', strokeWidth: 2, curve: SMOOTH }),
-          ],
-          scales: {
-            x: {
-              scale: () => scalePoint<string>().domain(labels).padding(0.02),
-              axis: { line: false, ticks: { size: 0, padding: 10 }, tickLabels: { thin: { minGap: 56 } } },
-            },
-            y: { scale: () => scaleLinear().domain([0, Math.ceil(max * 1.15)]), grid: true, axis: false },
-          },
-          theme: HLM_CHART_THEME,
-        },
-        {
-          focus: 'group-x',
-          tooltip: hlmChartTooltip({
-            content: (points) => ({
-              title: String(points[0]?.xValue ?? ''),
-              rows: points.slice(0, 1).map((point) => ({
-                label: 'Changes',
-                value: String(point.yValue),
-                color: 'var(--chart-1)',
-              })),
-            }),
-          }),
-        },
-      ),
-      ariaLabel: `Changes recorded in the audit log, hourly, last 24 hours: ${this.changes()} in total`,
-      height: 220,
-    };
-  });
 
   readonly plural = plural;
   readonly Math = Math;
 
   constructor() {
     queryState({
-      show: queryParam(this.tab, 'all'),
+      show: queryParam(this.tab, ''),
       q: queryParam(this.query, ''),
       sort: queryParam(this.sort, ''),
       page: queryParam(this.page, 1),

@@ -2,13 +2,10 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideClock,
   lucideHistory,
   lucideMapPin,
-  lucideNetwork,
   lucideServer,
   lucidePlus,
-  lucideTag,
   lucideTrash2,
   lucideUnlink,
 } from '@ng-icons/lucide';
@@ -32,7 +29,7 @@ import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
 import { FieldValues } from '../../shared/field-values';
 import { MonoCell } from '../devices/device-cells';
-import { CellLink, Empty, RowMenu, StatCard, TagChip, type RowAction } from '../../shared/kit';
+import { CellLink, Empty, RowMenu, TagChip, type RowAction } from '../../shared/kit';
 
 const col = createColumnHelper<DataTableFeatures, IpOnDevice>();
 
@@ -59,12 +56,11 @@ interface HistoryItem {
     Confirm,
     Empty,
     FieldValues,
-    StatCard,
     TagChip,
     AddressPicker,
   ],
   providers: [
-    provideIcons({ lucidePlus, lucideTrash2, lucideMapPin, lucideNetwork, lucideServer, lucideTag, lucideClock, lucideHistory, lucideUnlink }),
+    provideIcons({ lucidePlus, lucideTrash2, lucideMapPin, lucideServer, lucideHistory, lucideUnlink }),
   ],
   host: { class: 'flex flex-col gap-4 md:gap-6' },
   templateUrl: './device-detail.html',
@@ -96,8 +92,6 @@ export class DeviceDetail {
     const device = this.device();
     return !!device && (this.name().trim() !== device.name || this.description().trim() !== (device.description ?? ''));
   });
-  readonly sites = computed(() => [...new Set(this.addresses().map((ip) => ip.site || 'No site'))]);
-  readonly subnetCount = computed(() => new Set(this.addresses().map((ip) => ip.subnet_id)).size);
   readonly unusedTags = computed(() => {
     const has = new Set((this.device()?.tags ?? []).map((tag) => tag.id));
     return this.tags().filter((tag) => !has.has(tag.id));
@@ -107,17 +101,6 @@ export class DeviceDetail {
       (a, b) => (parseApiTimestamp(b.timestamp)?.getTime() ?? 0) - (parseApiTimestamp(a.timestamp)?.getTime() ?? 0),
     ),
   );
-  readonly lastChange = computed(() => this.sortedHistory()[0]);
-  readonly lastChangeAgo = computed(() => {
-    const when = parseApiTimestamp(this.lastChange()?.timestamp);
-    if (!when) return '—';
-    const minutes = Math.max(0, Math.round((Date.now() - when.getTime()) / 60000));
-    if (minutes < 60) return `${minutes}m ago`;
-    const hours = Math.round(minutes / 60);
-    if (hours < 48) return `${hours}h ago`;
-    return `${Math.round(hours / 24)}d ago`;
-  });
-
   readonly tagName = (id: number | null) => this.tags().find((tag) => tag.id === id)?.name ?? '';
   readonly columns = computed(() => {
     const canRemove = this.session.can('remove_device_ip') || this.session.can('edit_device');
@@ -141,7 +124,7 @@ export class DeviceDetail {
               })
             : '—',
       }),
-      col.accessor('site', { header: 'Site', sortFn: 'alphanumeric', cell: ({ getValue }) => getValue() || '—' }),
+      col.accessor('site', { header: 'Site', sortFn: 'alphanumeric', meta: { className: 'hidden sm:table-cell' }, cell: ({ getValue }) => getValue() || '—' }),
       col.display({
         id: 'actions',
         header: () => '',
