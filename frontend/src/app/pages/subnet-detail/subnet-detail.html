@@ -112,23 +112,52 @@
         <button hlmTabsTrigger="dhcp" type="button">DHCP <app-count [value]="counts().dhcp" /></button>
       </div>
     </div>
-    <app-search placeholder="Filter by IP, hostname or note" [(value)]="query" />
+    <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <div hlmTabs [tab]="layout()" (tabActivated)="layout.set($any($event))">
+        <div hlmTabsList aria-label="View addresses as">
+          <button hlmTabsTrigger="list" type="button">List</button>
+          <button hlmTabsTrigger="map" type="button">Map</button>
+        </div>
+      </div>
+      <app-search class="flex-1 sm:flex-none" placeholder="Filter by IP, hostname or note" [(value)]="query" />
+    </div>
   </div>
 
-  <app-data-table
-    [columns]="columns()"
-    [data]="rows()"
-    [label]="'Addresses in ' + subnet.name"
-    one="address"
-    many="addresses"
-    [pageSize]="20"
-    [resetKey]="filter() + '|' + query()"
-    [(page)]="page"
-    [(sort)]="sort"
-    emptyIcon="lucideMapPin"
-    [emptyTitle]="query() ? 'No matching addresses' : 'No addresses here'"
-    [emptyText]="query() ? 'Try a different IP, hostname or note.' : ''"
-  />
+  @if (layout() === 'map') {
+    <app-address-map [addresses]="addresses()" [matching]="rows()" [label]="'Addresses in ' + subnet.name" [(selected)]="picked" />
+    <div class="flex min-h-10 flex-wrap items-center gap-2 text-sm" aria-live="polite">
+      @if (pickedIp(); as ip) {
+        <span class="font-mono font-medium">{{ ip.ip }}</span>
+        <app-copy [text]="ip.ip" />
+        <span class="text-muted-foreground">{{ ip.hostname || ip.device_name || 'Free' }}</span>
+        @if (ip.notes) {
+          <span class="text-muted-foreground max-w-80 truncate">· {{ ip.notes }}</span>
+        }
+        <span class="flex flex-wrap gap-2 sm:ms-2">
+          @for (action of pickedActions(); track action.label) {
+            <button hlmBtn variant="outline" size="sm" type="button" (click)="action.run()">{{ action.label }}</button>
+          }
+        </span>
+      } @else {
+        <span class="text-muted-foreground">Select a square to see the address.</span>
+      }
+    </div>
+  } @else {
+    <app-data-table
+      [columns]="columns()"
+      [data]="rows()"
+      [label]="'Addresses in ' + subnet.name"
+      one="address"
+      many="addresses"
+      [pageSize]="20"
+      [resetKey]="filter() + '|' + query()"
+      [(page)]="page"
+      [(sort)]="sort"
+      emptyIcon="lucideMapPin"
+      [emptyTitle]="query() ? 'No matching addresses' : 'No addresses here'"
+      [emptyText]="query() ? 'Try a different IP, hostname or note.' : ''"
+    />
+  }
 
   <app-field-values entityType="subnet" [entityId]="subnet.id" [values]="subnet.custom_fields ?? {}" [canEdit]="session.can('edit_subnet')" />
 

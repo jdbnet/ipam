@@ -34,10 +34,12 @@ import { queryParam, queryState } from '../../core/query-state';
 import { Session } from '../../core/session';
 import { DataTable } from '../../shared/data-table/data-table';
 import { type DataTableFeatures } from '../../shared/data-table/features';
+import { CopyButton } from '../../shared/copy-button';
 import { FieldValues } from '../../shared/field-values';
 import { Unsaved } from '../../shared/unsaved';
 import { Count, Empty, Meter, RowMenu, type RowAction, Search, StatCard, Status, usageTone } from '../../shared/kit';
 import { MonoCell } from '../devices/device-cells';
+import { AddressMap } from './address-map';
 import { HostnameCell } from './hostname-cell';
 
 type AddressFilter = 'all' | 'used' | 'free' | 'dhcp';
@@ -67,6 +69,8 @@ const isUsed = (ip: SubnetIp) => !!ip.hostname || !!ip.device_id;
     Empty,
     FieldValues,
     Unsaved,
+    AddressMap,
+    CopyButton,
     Meter,
     Search,
     StatCard,
@@ -104,6 +108,14 @@ export class SubnetDetail {
   readonly pool = signal<DhcpPool | null>(null);
   readonly filter = signal<AddressFilter>('all');
   readonly query = signal('');
+  readonly layout = signal<'list' | 'map'>('list');
+  readonly picked = signal<number | null>(null);
+  readonly pickedIp = computed(() => this.addresses().find((ip) => ip.id === this.picked()) ?? null);
+  readonly pickedActions = computed(() => {
+    this.session.permissions();
+    const ip = this.pickedIp();
+    return ip ? this.actionsFor(ip) : [];
+  });
   readonly page = signal(1);
   readonly sort = signal('');
 
@@ -204,6 +216,7 @@ export class SubnetDetail {
     queryState({
       q: queryParam(this.query, ''),
       show: queryParam(this.filter, 'all'),
+      view: queryParam(this.layout, 'list'),
       sort: queryParam(this.sort, ''),
       page: queryParam(this.page, 1),
     });
