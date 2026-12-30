@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, input, model, signal, untracked } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowDown, lucideArrowUp, lucideChevronsUpDown } from '@ng-icons/lucide';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -43,45 +43,85 @@ export class DataTable<TData extends RowData> {
   readonly emptyTitle = input('No results');
   readonly emptyText = input('');
 
-  protected readonly sorting = signal<SortingState>([]);
-  protected readonly pagination = signal<PaginationState>({ pageIndex: 0, pageSize: 10 });
+  /** Changes when the search, tab or filter does: the table goes back to page 1. Reloads and edits keep the page. */
+  readonly resetKey = input<unknown>('');
+  /** 1-based, so pages can keep it in the URL. */
+  readonly page = model(1);
+  /** Sorted column id, prefixed with "-" when descending. */
+  readonly sort = model('');
+
+  /** Rows per page as chosen by the user, remembered per kind of row. */
+  private readonly chosenSize = signal(0);
   protected readonly paged = computed(() => this.pageSize() > 0);
+
+  private readonly sorting = computed<SortingState>(() => {
+    const sort = this.sort();
+    return sort ? [{ id: sort.replace(/^-/, ''), desc: sort.startsWith('-') }] : [];
+  });
+
+  protected readonly pagination = computed<PaginationState>(() => {
+    if (!this.paged()) return { pageIndex: 0, pageSize: Math.max(1, this.data().length) };
+    const pageSize = this.chosenSize() || this.pageSize();
+    const last = Math.max(0, Math.ceil(this.data().length / pageSize) - 1);
+    return { pageIndex: Math.min(Math.max(0, this.page() - 1), last), pageSize };
+  });
 
   protected readonly table = injectTable(() => ({
     features: dataTableFeatures,
     columns: this.columns(),
     data: this.data(),
-    state: {
-      sorting: this.sorting(),
-      pagination: this.paged() ? this.pagination() : { pageIndex: 0, pageSize: Math.max(1, this.data().length) },
+    // The page is ours: TanStack would otherwise send every reload back to the start.
+    autoResetPageIndex: false,
+    state: { sorting: this.sorting(), pagination: this.pagination() },
+    onSortingChange: (updater) => {
+      const next = updater instanceof Function ? updater(this.sorting()) : updater;
+      this.sort.set(next.length ? `${next[0].desc ? '-' : ''}${next[0].id}` : '');
     },
-    onSortingChange: (updater) =>
-      updater instanceof Function ? this.sorting.update(updater) : this.sorting.set(updater),
-    onPaginationChange: (updater) =>
-      updater instanceof Function ? this.pagination.update(updater) : this.pagination.set(updater),
+    onPaginationChange: (updater) => {
+      const next = updater instanceof Function ? updater(this.pagination()) : updater;
+      this.page.set(next.pageIndex + 1);
+    },
   }));
 
   constructor() {
     effect(() => {
-      const size = this.pageSize();
-      untracked(() => this.pagination.update((state) => ({ ...state, pageSize: size || state.pageSize })));
+      const key = this.one();
+      untracked(() => this.chosenSize.set(storedPageSize(key)));
     });
-    // Back to the first page when the set of rows changes (a filter, a tab, a reload).
+    let previous: { key: unknown } | null = null;
     effect(() => {
-      this.data();
-      untracked(() => this.pagination.update((state) => ({ ...state, pageIndex: 0 })));
+      const key = this.resetKey();
+      untracked(() => {
+        if (previous && previous.key !== key) this.page.set(1);
+        previous = { key };
+      });
     });
   }
 
   protected setPage(index: number): void {
-    this.pagination.update((state) => ({ ...state, pageIndex: index }));
+    this.page.set(index + 1);
   }
 
   protected setPageSize(size: number): void {
-    this.pagination.set({ pageIndex: 0, pageSize: size });
+    this.chosenSize.set(size);
+    this.page.set(1);
+    try {
+      localStorage.setItem(`ipam.pageSize.${this.one()}`, String(size));
+    } catch {
+      // Storage can be blocked; the choice then lasts for this page only.
+    }
   }
 
   protected metaClass(meta: unknown): string {
     return (meta as ColumnMeta | undefined)?.className ?? '';
+  }
+}
+
+function storedPageSize(key: string): number {
+  try {
+    const size = Number(localStorage.getItem(`ipam.pageSize.${key}`));
+    return [10, 20, 50, 100].includes(size) ? size : 0;
+  } catch {
+    return 0;
   }
 }

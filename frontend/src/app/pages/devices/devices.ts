@@ -67,6 +67,8 @@ export class Devices {
   readonly tags = signal<Tag[]>([]);
   readonly subnets = signal<Subnet[]>([]);
   readonly query = signal('');
+  readonly page = signal(1);
+  readonly sort = signal('');
   readonly tagFilter = signal('');
   readonly selected = signal<number[]>([]);
   readonly bulkTagId = signal<number | null>(null);

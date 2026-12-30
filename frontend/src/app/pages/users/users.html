@@ -17,6 +17,7 @@
 
   <div hlmTabsContent="users">
     <app-data-table
+      [resetKey]="query()"
       [columns]="userColumns()"
       [data]="filteredUsers()"
       [loading]="loading()"
@@ -28,6 +29,7 @@
   </div>
   <div hlmTabsContent="roles">
     <app-data-table
+      [resetKey]="query()"
       [columns]="roleColumns()"
       [data]="filteredRoles()"
       [loading]="loading()"

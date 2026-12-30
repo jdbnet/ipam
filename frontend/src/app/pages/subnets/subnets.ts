@@ -106,6 +106,8 @@ export class Subnets {
   readonly siteOrder = signal<string[]>([]);
   readonly tab = signal(ALL);
   readonly query = signal('');
+  readonly page = signal(1);
+  readonly sort = signal('');
   readonly dialogOpen = signal(false);
   readonly editing = signal<Subnet | null>(null);
   readonly draft = signal<SubnetDraft>({ ...EMPTY_DRAFT });

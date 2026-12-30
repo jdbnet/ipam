@@ -95,6 +95,8 @@ export class SubnetDetail {
   readonly pool = signal<DhcpPool | null>(null);
   readonly filter = signal<AddressFilter>('all');
   readonly query = signal('');
+  readonly page = signal(1);
+  readonly sort = signal('');
 
   readonly dhcpOpen = signal(false);
   readonly dhcp = signal({ start_ip: '', end_ip: '', excluded_ips: '' });

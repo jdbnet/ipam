@@ -95,6 +95,7 @@
     [data]="rows()"
     label="Subnet capacity"
     one="subnet"
+    [resetKey]="tab() + '|' + query()"
     emptyIcon="lucideNetwork"
     [emptyTitle]="tab() === 'attention' && !query() ? 'Nothing needs attention' : 'No subnets match'"
     [emptyText]="tab() === 'attention' && !query() ? 'Every subnet is under 75% full.' : ''"
