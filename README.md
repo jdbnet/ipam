@@ -23,7 +23,7 @@ a single web interface. Built with Go and Angular, deployable with a single
 Docker Compose file, on SQLite or MySQL/MariaDB.
 
 <p align="center">
-  <img src="img/screenshots/tour.webp" alt="A tour of IPAM: overview, subnets, addresses, devices and rack layout" />
+  <img src="img/screenshots/tour.webp" alt="A tour of IPAM: overview, subnets, addresses, the address map, devices and rack layout" />
 </p>
 
 ## Screenshots
