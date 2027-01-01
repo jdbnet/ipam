@@ -1644,6 +1644,7 @@
       },
       "put": {
         "summary": "Update subnet",
+        "description": "Changing cidr moves the subnet's addresses and DHCP pool to the new range, keeping assignments and notes. Fails with 400, changing nothing, if an address in use or the pool does not fit. Sending the current cidr repairs addresses that do not match it.",
         "parameters": [
           {
             "$ref": "#/components/parameters/subnetId"

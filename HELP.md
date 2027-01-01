@@ -74,6 +74,10 @@ Back up your database before upgrading.
    - **Site**: Site/location identifier
 3. The system automatically generates all IP addresses in the subnet
 
+To change the CIDR later, edit the subnet. Addresses and the DHCP pool move with it, keeping their assignments and notes: `192.168.1.10` becomes `192.168.2.10`. If you only change the prefix length, addresses stay as they are. The change is refused if an address in use or the DHCP pool would not fit.
+
+If a subnet's addresses do not match its CIDR (versions that did not move them left them behind), open **Edit** on the subnet and save it without changes.
+
 ### Adding Devices
 
 1. Navigate to "Devices" from the main menu

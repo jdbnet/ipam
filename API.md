@@ -55,6 +55,16 @@ List endpoints return `{ "items": [...] }`. Exceptions:
 - `GET /api/v3/subnets/{id}/available-ips` — unassigned IPs outside DHCP pools
 - `GET /api/v3/subnets/{id}/next_free_ip` — first available IP (also excludes DHCP pools)
 
+### Changing a subnet's CIDR
+
+`PUT /api/v3/subnets/{id}` with a `cidr` also moves the subnet's addresses and DHCP pool to that range, in one transaction. Assignments, hostnames and notes stay with their address.
+
+- A range that overlaps the old one (a prefix length change) keeps each address as it is.
+- Any other range keeps each address's position in it, so `10.0.0.1` becomes `10.1.0.1`.
+- The request fails with `400` and changes nothing if an address that is assigned or has notes, or either end of the DHCP pool, does not fit in the new range.
+
+Sending the current `cidr` repairs a subnet whose addresses do not match it.
+
 ### Audit query parameters
 
 | Param | Description |

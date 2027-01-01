@@ -234,6 +234,93 @@ func TestDatabaseFlow(t *testing.T) {
 		withKey("plain-user-key", 200)
 	}
 
+	// Changing the CIDR moves the addresses, keeping their rows.
+	move := func(cidr string, want int) string {
+		t.Helper()
+		return call("PUT", "/api/v3/subnets/"+subnet, `{"name":"Office","cidr":"`+cidr+`"}`, want)
+	}
+	addresses := func() map[string]string {
+		t.Helper()
+		var out struct {
+			Addresses []struct {
+				ID       int64   `json:"id"`
+				IP       string  `json:"ip"`
+				Hostname *string `json:"hostname"`
+				Notes    *string `json:"notes"`
+				Device   *string `json:"device_name"`
+			} `json:"ip_addresses"`
+		}
+		if err := json.Unmarshal([]byte(call("GET", "/api/v3/subnets/"+subnet, "", 200)), &out); err != nil {
+			t.Fatal(err)
+		}
+		found := map[string]string{}
+		for _, item := range out.Addresses {
+			value := strconv.FormatInt(item.ID, 10)
+			for _, text := range []*string{item.Hostname, item.Device, item.Notes} {
+				if text != nil {
+					value += " " + *text
+				}
+			}
+			found[item.IP] = value
+		}
+		return found
+	}
+	call("PATCH", "/api/v3/ip-addresses/"+ipID(subnet, "192.0.2.10"), `{"notes":"gateway"}`, 200)
+	call("POST", "/api/v3/subnets/"+subnet+"/dhcp", `{"pools":[{"start_ip":"192.0.2.100","end_ip":"192.0.2.120","excluded_ips":["192.0.2.105","192.0.2.200"]}]}`, 200)
+	before := addresses()
+	expect := func(count int, pairs ...string) {
+		t.Helper()
+		now := addresses()
+		if len(now) != count {
+			t.Fatalf("got %d addresses, want %d", len(now), count)
+		}
+		for i := 0; i < len(pairs); i += 2 {
+			if now[pairs[i+1]] != before[pairs[i]] {
+				t.Fatalf("%s is %q, want the row of %s, %q", pairs[i+1], now[pairs[i+1]], pairs[i], before[pairs[i]])
+			}
+		}
+	}
+
+	move("10.143.0.0/24", 200)
+	expect(254, "192.0.2.10", "10.143.0.10", "192.0.2.100", "10.143.0.100", "192.0.2.254", "10.143.0.254")
+	contains(call("GET", "/api/v3/subnets/"+subnet+"/dhcp", "", 200),
+		`"start_ip":"10.143.0.100"`, `"end_ip":"10.143.0.120"`, `"excluded_ips":"10.143.0.105,10.143.0.200"`)
+	contains(call("GET", "/api/v3/audit?action=edit_subnet", "", 200), "192.0.2.10 -\u003e 10.143.0.10")
+
+	// A range too small for the pool, or for an address in use, changes nothing.
+	contains(move("10.143.0.0/26", 400), "DHCP pool")
+	contains(move("10.20.0.0/29", 400), "10.143.0.10")
+	contains(move("10.143.0.128/25", 400), "10.143.0.10")
+	move("10.143.0.0/16", 400)
+	move("nonsense", 400)
+	expect(254, "192.0.2.10", "10.143.0.10")
+	contains(call("GET", "/api/v3/subnets/"+subnet, "", 200), `"cidr":"10.143.0.0/24"`)
+	contains(call("GET", "/api/v3/subnets/"+subnet+"/dhcp", "", 200), `"start_ip":"10.143.0.100"`)
+
+	// Resizing leaves addresses that are still in range where they are.
+	move("10.143.0.0/25", 200)
+	expect(126, "192.0.2.10", "10.143.0.10", "192.0.2.100", "10.143.0.100")
+	contains(call("GET", "/api/v3/subnets/"+subnet+"/dhcp", "", 200), `"excluded_ips":"10.143.0.105"`)
+	move("10.143.0.0/24", 200)
+	expect(254, "192.0.2.10", "10.143.0.10")
+	call("POST", "/api/v3/subnets/"+subnet+"/dhcp", `{"remove":true}`, 200)
+	// A /26 that does not start on .0 keeps offsets when it moves.
+	move("10.143.0.0/28", 200)
+	move("10.9.9.64/26", 200)
+	expect(62, "192.0.2.10", "10.9.9.74")
+	move("10.8.8.0/26", 200)
+	expect(62, "192.0.2.10", "10.8.8.10")
+
+	// Saving a subnet whose addresses were left on an old range repairs it.
+	if _, err := database.Exec(`UPDATE Subnet SET cidr = '10.7.7.0/24' WHERE id = ?`, subnet); err != nil {
+		t.Fatal(err)
+	}
+	move("10.7.7.0/24", 200)
+	expect(254, "192.0.2.10", "10.7.7.10")
+	contains(move("10.7.7.0/24", 400), "No changes to apply")
+	call("PUT", "/api/v2/subnets/"+subnet, `{"cidr":"192.0.2.0/24"}`, 200)
+	expect(254, "192.0.2.10", "192.0.2.10")
+
 	call("DELETE", "/api/v3/subnets/"+subnet, "", 200)
 	call("DELETE", "/api/v3/devices/"+device, "", 200)
 	call("DELETE", "/api/v3/tags/"+tag, "", 200)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
@@ -640,12 +641,26 @@ func (s *Server) updateSubnet(w http.ResponseWriter, r *http.Request) {
 			sets = append(sets, "vlan_notes = ?")
 			args = append(args, stored)
 		}
-		if len(sets) == 0 {
+		// A save that names the CIDR also brings the addresses into line with it,
+		// which repairs a subnet whose addresses were left on an earlier range.
+		var renumbered ipam.Renumbering
+		if value, exists := body["cidr"]; exists && value != nil {
+			_, invalid := ipam.IPv4Hosts(newCIDR)
+			// An unusable CIDR already stored must not block other edits.
+			if invalid == nil || newCIDR != oldCIDR {
+				if renumbered, err = ipam.Renumber(r.Context(), tx, id, newCIDR); err != nil {
+					return err
+				}
+			}
+		}
+		if len(sets) == 0 && renumbered.None() {
 			return errString(http.StatusBadRequest, "No changes to apply")
 		}
-		args = append(args, id)
-		if _, err := tx.ExecContext(r.Context(), `UPDATE Subnet SET `+joinSets(sets)+` WHERE id = ?`, args...); err != nil {
-			return err
+		if len(sets) > 0 {
+			args = append(args, id)
+			if _, err := tx.ExecContext(r.Context(), `UPDATE Subnet SET `+joinSets(sets)+` WHERE id = ?`, args...); err != nil {
+				return err
+			}
 		}
 		siteLabel := "Unassigned"
 		if newSiteValue != "" {
@@ -655,8 +670,14 @@ func (s *Server) updateSubnet(w http.ResponseWriter, r *http.Request) {
 		if newVLAN != nil {
 			vlanInfo = " (VLAN " + strconv.FormatInt(*newVLAN, 10) + ")"
 		}
-		if err := ipam.AddAudit(r.Context(), tx, &user.ID, "edit_subnet",
-			"Edited subnet from "+oldName+" ("+oldCIDR+") to "+newName+" ("+newCIDR+") at site "+siteLabel+vlanInfo, &id); err != nil {
+		details := "Edited subnet from " + oldName + " (" + oldCIDR + ") to " + newName + " (" + newCIDR + ") at site " + siteLabel + vlanInfo
+		if !renumbered.None() {
+			details += fmt.Sprintf("; addresses: %d renumbered, %d added, %d removed", renumbered.Changed, renumbered.Added, renumbered.Removed)
+			if len(renumbered.Moved) > 0 {
+				details += "; in use: " + strings.Join(renumbered.Moved, ", ")
+			}
+		}
+		if err := ipam.AddAudit(r.Context(), tx, &user.ID, "edit_subnet", details, &id); err != nil {
 			return err
 		}
 		var desc any
