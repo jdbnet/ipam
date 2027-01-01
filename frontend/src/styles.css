@@ -188,3 +188,8 @@
 .cdk-drag-animating {
   transition: transform 200ms var(--ease-out);
 }
+
+/* The address map's squares are packed tight, so its tooltip must not catch the pointer heading for a neighbour. */
+.cdk-overlay-pane:has([data-address-tip]) {
+  pointer-events: none;
+}
